@@ -1,0 +1,48 @@
+{
+  "results": [
+    {
+      "id": 36,
+      "text": "Australia",
+      "reporterCode": 36,
+      "reporterDesc": "Australia",
+      "reporterNote": "Australia",
+      "reporterCodeIsoAlpha2": "AU",
+      "reporterCodeIsoAlpha3": "AUS",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 152,
+      "text": "Chile",
+      "reporterCode": 152,
+      "reporterDesc": "Chile",
+      "reporterNote": "Chile",
+      "reporterCodeIsoAlpha2": "CL",
+      "reporterCodeIsoAlpha3": "CHL",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 360,
+      "text": "Indonesia",
+      "reporterCode": 360,
+      "reporterDesc": "Indonesia",
+      "reporterNote": "Indonesia",
+      "reporterCodeIsoAlpha2": "ID",
+      "reporterCodeIsoAlpha3": "IDN",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 608,
+      "text": "Philippines",
+      "reporterCode": 608,
+      "reporterDesc": "Philippines",
+      "reporterNote": "Philippines",
+      "reporterCodeIsoAlpha2": "PH",
+      "reporterCodeIsoAlpha3": "PHL",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    }
+  ]
+}

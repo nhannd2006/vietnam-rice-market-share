@@ -1,0 +1,122 @@
+[
+  {
+    "page": 1,
+    "pages": 1,
+    "per_page": "1000",
+    "total": 4
+  },
+  [
+    {
+      "id": "AUS",
+      "iso2Code": "AU",
+      "name": "Australia",
+      "region": {
+        "id": "EAS",
+        "iso2code": "Z4",
+        "value": "East Asia & Pacific"
+      },
+      "adminregion": {
+        "id": "",
+        "iso2code": "",
+        "value": ""
+      },
+      "incomeLevel": {
+        "id": "HIC",
+        "iso2code": "XD",
+        "value": "High income"
+      },
+      "lendingType": {
+        "id": "LNX",
+        "iso2code": "XX",
+        "value": "Not classified"
+      },
+      "capitalCity": "Canberra",
+      "longitude": "149.129",
+      "latitude": "-35.282"
+    },
+    {
+      "id": "CHL",
+      "iso2Code": "CL",
+      "name": "Chile",
+      "region": {
+        "id": "LCN",
+        "iso2code": "ZJ",
+        "value": "Latin America & Caribbean "
+      },
+      "adminregion": {
+        "id": "",
+        "iso2code": "",
+        "value": ""
+      },
+      "incomeLevel": {
+        "id": "HIC",
+        "iso2code": "XD",
+        "value": "High income"
+      },
+      "lendingType": {
+        "id": "IBD",
+        "iso2code": "XF",
+        "value": "IBRD"
+      },
+      "capitalCity": "Santiago",
+      "longitude": "-70.6475",
+      "latitude": "-33.475"
+    },
+    {
+      "id": "IDN",
+      "iso2Code": "ID",
+      "name": "Indonesia",
+      "region": {
+        "id": "EAS",
+        "iso2code": "Z4",
+        "value": "East Asia & Pacific"
+      },
+      "adminregion": {
+        "id": "EAP",
+        "iso2code": "4E",
+        "value": "East Asia & Pacific (excluding high income)"
+      },
+      "incomeLevel": {
+        "id": "UMC",
+        "iso2code": "XT",
+        "value": "Upper middle income"
+      },
+      "lendingType": {
+        "id": "IBD",
+        "iso2code": "XF",
+        "value": "IBRD"
+      },
+      "capitalCity": "Jakarta",
+      "longitude": "106.83",
+      "latitude": "-6.19752"
+    },
+    {
+      "id": "PHL",
+      "iso2Code": "PH",
+      "name": "Philippines",
+      "region": {
+        "id": "EAS",
+        "iso2code": "Z4",
+        "value": "East Asia & Pacific"
+      },
+      "adminregion": {
+        "id": "EAP",
+        "iso2code": "4E",
+        "value": "East Asia & Pacific (excluding high income)"
+      },
+      "incomeLevel": {
+        "id": "UMC",
+        "iso2code": "XT",
+        "value": "Upper middle income"
+      },
+      "lendingType": {
+        "id": "IBD",
+        "iso2code": "XF",
+        "value": "IBRD"
+      },
+      "capitalCity": "Manila",
+      "longitude": "121.035",
+      "latitude": "14.5515"
+    }
+  ]
+]
