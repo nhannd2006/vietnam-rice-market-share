@@ -14,7 +14,7 @@ Dự án xây dựng một chương trình Python hoàn chỉnh, tổ chức the
 ## 2. Câu hỏi phân tích chính
 
 1. **Biến động & mức độ giữ lại thị phần:**  
-   Trong giai đoạn Ấn Độ hạn chế xuất khẩu gạo trắng (2023–2024), thị phần gạo Việt Nam trong nhập khẩu của các nước báo cáo thay đổi bao nhiêu, tập trung ở nhóm nước nào (xét theo mức thu nhập và mức độ phụ thuộc vào gạo Ấn Độ), và giữ lại được bao nhiêu sau khi lệnh hạn chế được nới lỏng?
+   Trong giai đoạn Ấn Độ hạn chế xuất khẩu gạo trắng (07/2023 – 09/2024), thị phần gạo Việt Nam trong nhập khẩu của các nước báo cáo thay đổi bao nhiêu, tập trung ở nhóm nước nào (xét theo mức thu nhập và mức độ phụ thuộc vào gạo Ấn Độ), và giữ lại được bao nhiêu sau khi lệnh hạn chế được nới lỏng (có xét đến hiệu ứng cơ cấu vs. nội tại và độ nhạy)?
 
 2. **Dư địa mở rộng thị trường ngoài nhóm truyền thống:**  
    Ngoài 3 thị trường truyền thống (**Indonesia, Philippines, Malaysia**), những quốc gia và nhóm thu nhập nào có cường độ nhập khẩu gạo bình quân đầu người (**USD/người**) cao nhưng nhưng thị phần gạo Việt Nam vẫn còn thấp?
