@@ -221,3 +221,11 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Du lieu va ket qua chay (khong dua len GitHub)
+/data/
+/ket_qua/
+
+# Du lieu va ket qua (muc 4.1)
+/data/
+/ket_qua/
