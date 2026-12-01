@@ -14,8 +14,30 @@ duong_dan:
 
 seed: 2026
 
-# TODO (nguoi phu trach tung khau dien tiep):
-# nguon:          # ten tep / ma hang HS (1006, 100630) / nam
-# cot_bat_buoc:   # danh sach cot phai co sau khi nap
-# nguong:         # cac nguong loc, moc thoi gian (vd. ngay An Do han che xuat khau)
-# chuan_hoa:      # quy tac chuan hoa ten quoc gia, danh muc
+du_lieu:
+  ma_iso3_viet_nam: VNM                          # Mã ISO3 của Việt Nam dùng lọc nguồn cung khi tính thị phần
+
+danh_muc:                                        # Chuẩn hóa nguồn cung trong BuocChuanHoaDanhMuc
+  nhan_nguon_khac: NGUON_KHAC                    # Nhãn gộp đối tác không phải quốc gia để tổng thị phần đạt 100%
+  # Mã đối tác là vùng gộp/khu vực đặc biệt trong Comtrade (không có mã ISO3)
+  ma_doi_tac_vung: [490, 568, 577, 636, 637, 697, 837, 838, 839, 899]
+
+giai_doan:
+  truoc: ["2021-01", "2023-06"]                  # Trước lệnh cấm Ấn Độ 20/07/2023 (E06)
+  trong: ["2023-08", "2024-09"]                  # Trong lệnh cấm (E06–E15), bỏ tháng 07/2023
+  sau: ["2024-11", "2025-12"]                    # Sau khi bỏ giá sàn 23/10/2024 (E15), bỏ 10/2024
+  sau_rut_gon: ["2024-11", "2025-08"]            # Trước khi Philippines ngừng nhập (E19)
+  sau_cuoi: ["2025-09", "2025-12"]               # Giai đoạn Philippines ngừng nhập (E19)
+
+nguong:
+  ty_le_thang_toi_thieu: 0.8                     # Tối thiểu 80% số tháng báo cáo mỗi giai đoạn
+  nguong_basmati_usd_tan: 730                    # Tách gạo trắng thường (<730) và basmati (Otsu 1979)
+  nguong_basmati_do_nhay: [700, 800, 950, 1200]  # Mốc kiểm độ nhạy (950 & 1.200 là giá sàn basmati)
+  nguong_phu_thuoc: 0.10                         # Phụ thuộc cao nếu nhập gạo trắng Ấn Độ >= 10%
+  so_nuoc_toi_thieu: 5                           # Nhóm < 5 nước chỉ gắn cờ, không kết luận
+  muc_tang_toi_thieu_diem: 1.0                   # Chỉ tính % giữ lại khi mức tăng >= 1 điểm %
+  he_so_tukey: 1.5                               # Ngưỡng Tukey trên log(đơn giá) lọc ngoại lai
+  sai_so_tong_doi_tac: 0.01                      # Sai lệch tối đa 1% khi đối chiếu dòng World
+  ty_le_lech_so_luong: 0.1                       # Gắn cờ nếu khối lượng quy đổi lệch > 10%
+  thi_phan_ban_toi_thieu: 0.03                   # Ngưỡng thị phần bán >= 3% để loại nước xuất khẩu chính (WTO)
+  ty_so_xuat_nhap_toi_thieu: 1.0                 # Ngưỡng xuất khẩu ròng (xuất/nhập > 1.0) đi kèm điều kiện trên
