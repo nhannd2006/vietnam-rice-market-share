@@ -1,3 +1,19 @@
+# Cau hinh du an. Moi duong dan tinh tu thu muc goc kho.
+# Thay mot nguong / ten cot thi sua o day, khong sua tep .py.
+
+duong_dan:
+  raw: data/raw
+  external: data/external
+  interim: data/interim
+  processed: data/processed
+  ket_qua: ket_qua
+  hinh: ket_qua/hinh
+  bang: ket_qua/bang
+  nhat_ky: ket_qua/nhat_ky.log
+  tom_tat: ket_qua/tom_tat.json
+
+seed: 2026
+
 du_lieu:
   ma_iso3_viet_nam: VNM                          # Mã ISO3 của Việt Nam dùng lọc nguồn cung khi tính thị phần
 
