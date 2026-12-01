@@ -1,6 +1,6 @@
-"""Diem vao duy nhat cua chuong trinh.
+"""Điểm vào duy nhất của chương trình.
 
-Cach goi:
+Cách gọi:
     python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
     python chay.py --giai-doan nap
 """
@@ -20,33 +20,33 @@ GIAI_DOAN = ("nap", "lam-sach", "phan-tich", "bieu-do")
 
 
 def tao_bo_doc_tham_so() -> argparse.ArgumentParser:
-    """Tao bo doc tham so dong lenh.
+    """Tạo bộ đọc tham số dòng lệnh.
 
-    Tra ve:
-        Doi tuong ArgumentParser voi hai tham so --giai-doan va --cau-hinh.
+    Trả về:
+        Đối tượng ArgumentParser với hai tham số --giai-doan và --cau-hinh.
     """
-    bo_doc = argparse.ArgumentParser(description="Chay do an thi phan gao Viet Nam.")
+    bo_doc = argparse.ArgumentParser(description="Chạy đồ án thị phần gạo Việt Nam.")
     bo_doc.add_argument(
         "--giai-doan",
         choices=[*GIAI_DOAN, "tat-ca"],
         default="tat-ca",
-        help="Giai doan can chay.",
+        help="Giai đoạn cần chạy.",
     )
     bo_doc.add_argument(
         "--cau-hinh",
         default="cau_hinh.yaml",
-        help="Duong dan toi tep cau hinh, tinh tu thu muc goc kho.",
+        help="Đường dẫn tới tệp cấu hình, tính từ thư mục gốc kho.",
     )
     return bo_doc
 
 
 def cai_dat_nhat_ky(tep_nhat_ky: Path) -> logging.Logger:
-    """Ghi nhat ky vao tep, moi lan chay ghi de lan truoc.
+    """Ghi nhật ký vào tệp, mỗi lần chạy ghi đè lần trước.
 
-    Tham so:
-        tep_nhat_ky: duong dan tep .log.
-    Tra ve:
-        Logger dung chung cho chuong trinh.
+    Tham số:
+        tep_nhat_ky: đường dẫn tệp .log.
+    Trả về:
+        Logger dùng chung cho chương trình.
     """
     tep_nhat_ky.parent.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(
@@ -61,37 +61,42 @@ def cai_dat_nhat_ky(tep_nhat_ky: Path) -> logging.Logger:
 
 
 class DieuPhoi:
-    """Chay tung giai doan, ghi tep trung gian va tom_tat.json."""
+    """Chạy từng giai đoạn, ghi tệp trung gian và tom_tat.json."""
 
     def __init__(self, cau_hinh: CauHinh, nhat_ky: logging.Logger) -> None:
-        """Tao bo dieu phoi.
+        """Tạo bộ điều phối.
 
-        Tham so:
-            cau_hinh: cau hinh da doc va kiem tra.
-            nhat_ky: logger de ghi chi tiet tung giai doan.
+        Tham số:
+            cau_hinh: cấu hình đã đọc và kiểm tra.
+            nhat_ky: logger để ghi chi tiết từng giai đoạn.
         """
         self._cau_hinh = cau_hinh
         self._nhat_ky = nhat_ky
 
     def chay_giai_doan(self, ten: str) -> None:
-        """Chay mot giai doan.
+        """Chạy một giai đoạn.
 
-        Tham so:
-            ten: mot trong cac gia tri cua GIAI_DOAN.
+        Tham số:
+            ten: một trong các giá trị của GIAI_DOAN.
         """
-        self._nhat_ky.info("Bat dau giai doan %s", ten)
-        # TODO (V07, V08, V12 ...): goi cac ham cong khai cua goi thi_phan_gao o day,
-        # ghi tep trung gian vao data/interim, data/processed va tom_tat.json.
-        self._nhat_ky.info("Ket thuc giai doan %s", ten)
+        self._nhat_ky.info("Bắt đầu giai đoạn %s", ten)
+        if ten == "nap":
+            from thi_phan_gao.nap import tai_toan_bo
+
+            # Tải dữ liệu thô còn thiếu vào data/raw và data/external (đã có thì không tải lại)
+            tai_toan_bo(self._cau_hinh)
+        # TODO: gọi các hàm công khai của gói thi_phan_gao ở đây, ghi tệp trung gian vào data/interim,
+        # data/processed và tom_tat.json.
+        self._nhat_ky.info("Kết thúc giai đoạn %s", ten)
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Doc tham so, nap cau hinh va chay cac giai doan.
+    """Đọc tham số, nạp cấu hình và chạy các giai đoạn.
 
-    Tham so:
-        argv: danh sach tham so; None thi lay tu dong lenh.
-    Tra ve:
-        Ma thoat: 0 neu thanh cong, khac 0 neu co loi.
+    Tham số:
+        argv: danh sách tham số; None thì lấy từ dòng lệnh.
+    Trả về:
+        Mã thoát: 0 nếu thành công, khác 0 nếu có lỗi.
     """
     goc = Path(__file__).resolve().parent
     sys.path.insert(0, str(goc / "src"))
@@ -105,7 +110,7 @@ def main(argv: list[str] | None = None) -> int:
         for khoa in ("interim", "processed", "hinh", "bang"):
             cau_hinh.duong_dan(khoa).mkdir(parents=True, exist_ok=True)
         nhat_ky = cai_dat_nhat_ky(cau_hinh.duong_dan("nhat_ky"))
-        nhat_ky.info("Cau hinh: %r", cau_hinh)
+        nhat_ky.info("Cấu hình: %r", cau_hinh)
 
         can_chay = GIAI_DOAN if tham_so.giai_doan == "tat-ca" else (tham_so.giai_doan,)
         dieu_phoi = DieuPhoi(cau_hinh, nhat_ky)
