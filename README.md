@@ -8,7 +8,7 @@ Dự án xây dựng một chương trình Python hoàn chỉnh, tổ chức the
 
 ---
 
-## Cau hoi phan tich
+## Câu hỏi phân tích
 
 1. **Biến động & mức độ giữ lại thị phần:**  
    Trong giai đoạn Ấn Độ hạn chế xuất khẩu gạo trắng (07/2023 – 09/2024), thị phần gạo Việt Nam trong nhập khẩu của các nước báo cáo thay đổi bao nhiêu, tập trung ở nhóm nước nào (xét theo mức thu nhập và mức độ phụ thuộc vào gạo Ấn Độ), và giữ lại được bao nhiêu sau khi lệnh hạn chế được nới lỏng (có xét đến hiệu ứng cơ cấu vs. nội tại và độ nhạy)?
@@ -18,7 +18,7 @@ Dự án xây dựng một chương trình Python hoàn chỉnh, tổ chức the
 
 ---
 
-## Nguon du lieu
+## Nguồn dữ liệu
 
 Chương trình hợp nhất **2 nguồn dữ liệu độc lập** bằng phép `merge` theo khóa chuẩn hóa:
 
@@ -33,7 +33,7 @@ TODO: ghi đường link, ngày tải, điều khoản sử dụng của từng 
 
 ---
 
-## Cach chay
+## Cách chạy
 
 TODO: kiểm tra lại toàn bộ dãy lệnh trên một máy sạch.
 
@@ -59,11 +59,26 @@ python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
 pytest -q
 ```
 
-**Lấy dữ liệu thô:** TODO: ghi nơi tải bộ dữ liệu thô và cách đặt vào `data/raw/` và `data/external/` (xem thêm `CACH_LAY_DU_LIEU.md`).
+**Lấy dữ liệu thô:** thư mục `data/` không nằm trong Git. Cần có dữ liệu trong `data/raw/` và `data/external/` trước khi chạy:
+
+1. Chép sẵn hai thư mục này vào kho (nếu đã có dữ liệu): không cần khóa.
+2. Tải từ UN Comtrade và World Bank: đặt khóa API của UN Comtrade vào biến môi trường `COMTRADE_KEY` (nhiều khóa cách nhau bằng dấu phẩy) rồi chạy giai đoạn nạp. Tệp đã có thì không tải lại.
+
+```powershell
+$env:COMTRADE_KEY = "khoa1,khoa2"      # PowerShell
+python chay.py --giai-doan nap
+```
+
+```bash
+export COMTRADE_KEY="khoa1,khoa2"      # macOS / Linux / Git Bash
+python chay.py --giai-doan nap
+```
+
+Địa chỉ tải, kích thước và SHA-256 từng tệp ghi ở `data/raw/CACH_LAY_DU_LIEU.md`.
 
 ---
 
-## Cau truc thu muc
+## Cấu trúc thư mục
 
 ```
 vietnam-rice-market-share/
@@ -108,7 +123,7 @@ vietnam-rice-market-share/
 
 ---
 
-## Danh sach lop
+## Danh sách lớp
 
 | Lớp | Tệp | Trách nhiệm |
 | --- | --- | --- |
@@ -137,7 +152,7 @@ Lớp ngoại lệ (kế thừa `DoAnError`, trong `lop_co_so.py`): `CauHinhErro
 
 ---
 
-## Quyet dinh lam sach du lieu
+## Quyết định làm sạch dữ liệu
 
 | Khuyết tật gặp phải | Cách xử lý | Lý do chọn cách đó |
 | --- | --- | --- |
@@ -147,7 +162,7 @@ Lớp ngoại lệ (kế thừa `DoAnError`, trong `lop_co_so.py`): `CauHinhErro
 
 ---
 
-## Ket qua chinh
+## Kết quả chính
 
 TODO: điền các con số trả lời câu hỏi, trùng với khóa `"ket_qua"` trong `ket_qua/tom_tat.json`.
 
@@ -157,7 +172,7 @@ TODO: điền các con số trả lời câu hỏi, trùng với khóa `"ket_qua
 
 ---
 
-## Moi truong
+## Môi trường
 
 | Thành phần | Phiên bản |
 | --- | --- |

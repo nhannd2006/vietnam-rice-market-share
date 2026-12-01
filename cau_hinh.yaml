@@ -1,9 +1,11 @@
-# Cau hinh du an. Moi duong dan tinh tu thu muc goc kho.
-# Thay mot nguong / ten cot thi sua o day, khong sua tep .py.
+# Cấu hình dự án. Mọi đường dẫn tính từ thư mục gốc kho.
+# Thay một ngưỡng / tên cột thì sửa ở đây, không sửa tệp .py.
 
 duong_dan:
   raw: data/raw
   external: data/external
+  un_comtrade: data/raw/un_comtrade              # Mỗi mã hàng một thư mục con, mỗi tháng một tệp YYYYMM.json
+  world_bank: data/raw/world_bank                # Danh mục quốc gia và dân số, mỗi trang một tệp
   interim: data/interim
   processed: data/processed
   ket_qua: ket_qua
@@ -14,8 +16,39 @@ duong_dan:
 
 seed: 2026
 
+nguon:                                           # Nguồn dữ liệu thô tải ở giai đoạn nạp, chỉ tải tệp còn thiếu (cần mạng)
+  bien_moi_truong_khoa: COMTRADE_KEY             # Biến môi trường chứa khóa API Comtrade, nhiều khóa cách nhau bằng dấu phẩy
+  un_comtrade:
+    dia_chi: https://comtradeapi.un.org/data/v1/get/C/M/HS  # Địa chỉ gọi API Comtrade: hàng hóa, theo tháng, phân loại HS
+    so_dong_toi_da: 100000                       # Số dòng tối đa mỗi lần gọi (maxRecords), đủ cho một tháng của mọi nước
+    tham_so_them: "&includeDesc=false"           # Bỏ các cột tên vì tên nước đã có ở bảng mã
+    tu_nam: 2021                                 # Năm đầu của dữ liệu tải
+    den_nam: 2025                                # Năm cuối của dữ liệu tải (dân số World Bank mới có đến 2025)
+    nhap_khau:                                   # Chiều nhập khẩu (flowCode=M): mỗi mục một thư mục, bỏ trống reporterCode để lấy mọi nước
+      - {ma_hang: "1006", thu_muc: 1006_nhap_day_du, chi_dong_gop: false}  # Mã gạo chính, lấy đủ dòng gộp và dòng chia nhỏ
+      - {ma_hang: "100630", thu_muc: 100630_nhap, chi_dong_gop: true}  # Gạo xát (đối tượng lệnh cấm của Ấn Độ), chỉ lấy dòng gộp
+    xuat_khau:                                   # Chiều xuất khẩu (flowCode=X)
+      - {ma_hang: "1006", thu_muc: 1006_xuat, chi_dong_gop: true}  # Lấy khối lượng khai thật khi phía nhập khẩu chỉ có số ước tính
+  bang_ma_comtrade:                              # Hai bảng mã nước của Comtrade lưu trong data/external; cot_* là tên trường trong tệp JSON
+    dia_chi_goc: https://comtradeapi.un.org/files/v1/app/reference  # Địa chỉ gốc của hai tệp bảng mã
+    nuoc_bao_cao: {tep: Reporters.json, cot_ma: reporterCode, cot_iso3: reporterCodeIsoAlpha3, cot_ten: reporterDesc}  # Bảng mã nước báo cáo
+    doi_tac: {tep: partnerAreas.json, cot_ma: PartnerCode, cot_iso3: PartnerCodeIsoAlpha3, cot_ten: PartnerDesc}  # Bảng mã đối tác
+  world_bank:                                    # Danh mục quốc gia và dân số của World Bank (không cần khóa)
+    dia_chi_goc: https://api.worldbank.org/v2    # Địa chỉ gốc của API
+    so_ban_ghi_moi_trang: 1000                   # Số bản ghi mỗi trang kết quả
+    chi_so_dan_so: SP.POP.TOTL                   # Mã chỉ số dân số tổng
+    nam_dan_so: "2019:2026"                      # Khoảng năm xin dân số (World Bank mới có đến 2025)
+    ten_tep_quoc_gia: quoc_gia                   # Tiền tố tên tệp danh mục quốc gia (quoc_gia_trang_NNN.json)
+    vung_tong_hop: Aggregates                    # Vùng của các nhóm tổng hợp, không phải quốc gia, bị bỏ khi đọc
+
 du_lieu:
   ma_iso3_viet_nam: VNM                          # Mã ISO3 của Việt Nam dùng lọc nguồn cung khi tính thị phần
+  ma_thu_tuc_tong: "C00"                         # Dòng gộp: thủ tục hải quan ở mã "tổng"
+  ma_van_tai_tong: 0                             # Dòng gộp: phương thức vận tải ở mã "tổng"
+  ma_nuoc_gui_tong: 0                            # Dòng gộp: nước gửi hàng ở mã "tổng"
+  cot_comtrade: [period, refYear, flowCode, reporterCode, partnerCode, partner2Code,  # Cột bắt buộc trong mỗi tệp Comtrade, cột khác của tệp gốc vẫn được giữ
+                 cmdCode, classificationCode, customsCode, motCode, primaryValue, cifvalue,  # refYear là năm của kỳ, dùng để ghép dân số theo năm
+                 fobvalue, netWgt, qtyUnitCode, isNetWgtEstimated, legacyEstimationFlag]
 
 danh_muc:                                        # Chuẩn hóa nguồn cung trong BuocChuanHoaDanhMuc
   nhan_nguon_khac: NGUON_KHAC                    # Nhãn gộp đối tác không phải quốc gia để tổng thị phần đạt 100%
