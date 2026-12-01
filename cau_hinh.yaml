@@ -16,6 +16,8 @@ seed: 2026
 
 du_lieu:
   ma_iso3_viet_nam: VNM                          # Mã ISO3 của Việt Nam dùng lọc nguồn cung khi tính thị phần
+  ma_hs_thi_phan: "1006"                         # Mã HS chính (toàn bộ gạo) dùng cho bảng rộng và tính thị phần
+  ma_hs_phu_thuoc: "100630"                      # Mã HS phụ (gạo xát/trắng) dùng đo mức phụ thuộc Ấn Độ
 
 danh_muc:                                        # Chuẩn hóa nguồn cung trong BuocChuanHoaDanhMuc
   nhan_nguon_khac: NGUON_KHAC                    # Nhãn gộp đối tác không phải quốc gia để tổng thị phần đạt 100%
