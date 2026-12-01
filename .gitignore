@@ -222,10 +222,9 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Du lieu va ket qua chay (khong dua len GitHub)
-/data/
-/ket_qua/
-
-# Du lieu va ket qua (muc 4.1)
-/data/
+# Dữ liệu và kết quả chạy (không đưa lên GitHub), chỉ giữ tệp hướng dẫn lấy dữ liệu
+/data/*
+!/data/raw/
+/data/raw/*
+!/data/raw/CACH_LAY_DU_LIEU.md
 /ket_qua/
