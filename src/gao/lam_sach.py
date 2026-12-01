@@ -10,26 +10,15 @@ nhat_ky = logging.getLogger(__name__)
 
 
 class KiemDauVaoMixin:
-    """Mixin góp phương thức kiểm bảng đầu vào và chuẩn hóa cột cờ boolean.
-
-    Lớp con sử dụng mixin cần khai báo ``COT_BAT_BUOC``; mixin không dùng độc lập.
-    """
+    """Mixin kiểm bảng đầu vào (không rỗng, đủ ``COT_BAT_BUOC``) và chuẩn hóa cờ boolean."""
 
     COT_BAT_BUOC: tuple[str, ...] = ()
 
     def kiem_dau_vao(self, bang: pd.DataFrame) -> None:
-        """Kiểm tra bảng không rỗng và có đủ mọi cột bắt buộc trước khi xử lý.
-
-        Tham so:
-            bang: Bảng dữ liệu đầu vào cần kiểm tra.
-
-        Tra ve:
-            Không trả về giá trị; phát ngoại lệ nếu bảng không đạt yêu cầu.
-
-        Ngoai le:
-            BangRongError: Khi bảng không có dòng nào.
-            ThieuCotError: Khi bảng thiếu ít nhất một cột trong ``COT_BAT_BUOC``.
-        """
+        """Kiểm tra bảng không rỗng và có đủ mọi cột bắt buộc.
+        Tham so: bang: Bảng dữ liệu cần kiểm tra.
+        Ngoai le: BangRongError: Khi bảng rỗng.
+                  ThieuCotError: Khi thiếu cột trong ``COT_BAT_BUOC``."""
         ten_lop = type(self).__name__
         if bang.empty:
             raise BangRongError(f"{ten_lop}: bảng đầu vào rỗng")
@@ -39,26 +28,19 @@ class KiemDauVaoMixin:
 
     @staticmethod
     def la_dung(cot: pd.Series) -> pd.Series:
-        """Chuyển cột cờ (bool, chuỗi 'true'/'false', hoặc NaN) về kiểu bool an toàn.
-
-        Tránh lỗi pandas khi cột chứa lẫn giá trị thiếu (NaN) hoặc chuỗi đọc từ CSV/JSON;
-        mọi giá trị thiếu đều quy ước là False.
-
-        Tham so:
-            cot: Cột cờ cần chuẩn hóa.
-
-        Tra ve:
-            Series kiểu bool cùng chỉ số, True khi giá trị biểu diễn đúng.
-        """
+        """Chuẩn hóa cột cờ (bool, chuỗi ``'true'``/``'false'``, NaN) về kiểu ``bool``.
+        Tham so: cot: Cột cờ cần chuẩn hóa (ví dụ ``isNetWgtEstimated``).
+        Tra ve: Series kiểu ``bool`` cùng chỉ số (giá trị thiếu quy ước ``False``)."""
         return cot.astype(str).str.strip().str.lower().eq("true")
 
 
 class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
-    """Chuẩn hóa danh mục đối tác: gộp đối tác vùng thành nguồn khác và ghi cơ sở giá."""
+    """Gộp đối tác vùng thành nguồn khác và ghi cơ sở giá (CIF/FOB)."""
 
     ten = "chuan_hoa_danh_muc"
     COT_BAT_BUOC = ("partnerCode", "ma_iso3_nuoc_ban", "primaryValue")
     DONG_NHAP = "M"
+    SAI_SO_TIEN = 0.5
 
     def __init__(
         self,
@@ -66,30 +48,22 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
         nhan_nguon_khac: str = "NGUON_KHAC",
     ) -> None:
         """Khởi tạo bước chuẩn hóa danh mục.
-
         Tham so:
-            ma_doi_tac_vung: Danh sách mã Comtrade của các đối tác là vùng, không phải quốc gia
-                (đọc từ ``danh_muc.ma_doi_tac_vung`` trong ``cau_hinh.yaml``).
-            nhan_nguon_khac: Nhãn thay thế cho đối tác vùng ở cột ``nguon_cung``
-                (đọc từ ``danh_muc.nhan_nguon_khac``, mặc định ``"NGUON_KHAC"``).
+            ma_doi_tac_vung: Danh sách mã Comtrade đối tác vùng (``danh_muc.ma_doi_tac_vung``).
+            nhan_nguon_khac: Nhãn thay thế ở cột ``nguon_cung`` (mặc định ``"NGUON_KHAC"``).
         """
         super().__init__()
         self._ma_doi_tac_vung = set()
         for ma in ma_doi_tac_vung:
-            ma_3_ky_tu = str(ma).zfill(3)  # chưa đủ 3 ký tự thì tự chèn số 0 đằng trước
+            ma_3_ky_tu = str(ma).zfill(3)
             self._ma_doi_tac_vung.add(ma_3_ky_tu)
         self.nhan_nguon_khac = nhan_nguon_khac
 
     @classmethod
     def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocChuanHoaDanhMuc":
         """Dựng đối tượng từ mục ``danh_muc`` trong ``cau_hinh.yaml``.
-
-        Tham so:
-            cau_hinh: Đối tượng cấu hình truy cập theo khóa như từ điển.
-
-        Tra ve:
-            Đối tượng ``BuocChuanHoaDanhMuc`` đã nạp đủ ``ma_doi_tac_vung`` và ``nhan_nguon_khac``.
-        """
+        Tham so: cau_hinh: Đối tượng cấu hình truy cập theo khóa.
+        Tra ve: Đối tượng ``BuocChuanHoaDanhMuc`` đã nạp đủ tham số."""
         muc = cau_hinh["danh_muc"]
         return cls(
             ma_doi_tac_vung=muc["ma_doi_tac_vung"],
@@ -97,25 +71,31 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
         )
 
     def __repr__(self) -> str:
-        """Trả về chuỗi biểu diễn có thể gõ lại đúng tham số khởi tạo."""
+        """Trả về chuỗi biểu diễn dạng lời gọi khởi tạo."""
         return (
             f"BuocChuanHoaDanhMuc(ma_doi_tac_vung={sorted(self._ma_doi_tac_vung)!r}, "
             f"nhan_nguon_khac={self.nhan_nguon_khac!r})"
         )
 
-    def tinh_co_so_gia(self, bang: pd.DataFrame) -> np.ndarray:
-        """Xác định cơ sở giá CIF/FOB của ``primaryValue`` theo chiều thương mại.
-
-        Dòng nhập khẩu ưu tiên CIF khi ``primaryValue`` khớp đồng thời CIF và FOB;
-        dòng xuất khẩu ưu tiên FOB. Dòng không khớp giá trị dương nào ghi ``"khac"``.
-
+    def _la_quoc_gia(self, bang: pd.DataFrame, la_nhap: pd.Series) -> pd.Series:
+        """Xác định các dòng có đối tác là quốc gia (không thuộc mã vùng).
         Tham so:
-            bang: Bảng dữ liệu chứa ``primaryValue`` (và tùy chọn ``flowCode``, ``cifvalue``,
-                ``fobvalue``).
+            bang: Bảng dữ liệu đã chuẩn hóa kiểu.
+            la_nhap: Mặt nạ boolean đánh dấu dòng nhập khẩu.
+        Tra ve: Series kiểu ``bool``, True khi đối tác có ISO-3 và không nằm trong mã vùng."""
+        if "ma_iso3_nuoc_nhap" in bang.columns:
+            iso_doi_tac = bang["ma_iso3_nuoc_ban"].where(la_nhap, bang["ma_iso3_nuoc_nhap"])
+        else:
+            iso_doi_tac = bang["ma_iso3_nuoc_ban"]
+        ma_doi_tac = bang["partnerCode"].astype(str).str.zfill(3)
+        return iso_doi_tac.notna() & ~ma_doi_tac.isin(self._ma_doi_tac_vung)
 
-        Tra ve:
-            Mảng nhãn ``"CIF"``, ``"FOB"`` hoặc ``"khac"`` cùng thứ tự dòng của bảng.
-        """
+    def _co_so_gia(self, bang: pd.DataFrame, la_nhap: pd.Series) -> np.ndarray:
+        """Xác định cơ sở giá ``CIF``/``FOB`` của ``primaryValue`` (nhập ưu tiên CIF, xuất ưu tiên FOB).
+        Tham so:
+            bang: Bảng dữ liệu đầu vào.
+            la_nhap: Mặt nạ boolean đánh dấu dòng nhập khẩu.
+        Tra ve: Mảng chuỗi gồm ``"CIF"``, ``"FOB"`` hoặc ``"khac"``."""
         gia_tri = pd.to_numeric(bang["primaryValue"], errors="coerce")
 
         if "cifvalue" in bang.columns:
@@ -128,63 +108,39 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
         else:
             fob = pd.Series(np.nan, index=bang.index)
 
-        khop_cif = (gia_tri == cif) & (cif > 0)
-        khop_fob = (gia_tri == fob) & (fob > 0)
+        # Dùng isclose để chịu sai số làm tròn tiền tệ; > 0 tránh khớp nhầm giá trị 0
+        khop_cif = np.isclose(gia_tri, cif, rtol=0, atol=self.SAI_SO_TIEN) & (cif > 0)
+        khop_fob = np.isclose(gia_tri, fob, rtol=0, atol=self.SAI_SO_TIEN) & (fob > 0)
+
+        dieu_kien = [la_nhap & khop_cif, khop_fob, khop_cif]
+        nhan = ["CIF", "FOB", "CIF"]
+        return np.select(dieu_kien, nhan, default="khac")
+
+    def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
+        """Thêm ``doi_tac_la_quoc_gia``, ``nguon_cung`` và ``co_so_gia`` (gộp vùng vào ``nhan_nguon_khac``).
+        Tham so: bang: Bảng sau ``BuocChuyenKieu`` (không bị sửa tại chỗ).
+        Tra ve: Bảng mới có thêm ba cột chuẩn hóa danh mục.
+        Ngoai le:
+            BangRongError: Khi bảng đầu vào rỗng.
+            ThieuCotError: Khi thiếu cột trong ``COT_BAT_BUOC``."""
+        self.kiem_dau_vao(bang)
 
         if "flowCode" in bang.columns:
             la_nhap = bang["flowCode"] == self.DONG_NHAP
         else:
             la_nhap = pd.Series(True, index=bang.index)
 
-        dieu_kien = [la_nhap & khop_cif, khop_fob, khop_cif]
-        nhan = ["CIF", "FOB", "CIF"]
-
-        return np.select(dieu_kien, nhan, default="khac")
-
-    def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
-        """Thêm ba cột ``doi_tac_la_quoc_gia``, ``nguon_cung`` và ``co_so_gia``.
-
-        Không loại bỏ dòng đối tác vùng mà gộp vào ``nhan_nguon_khac`` để tổng thị phần các
-        nguồn cung của một quốc gia vẫn đủ 100%.
-
-        Tham so:
-            bang: Bảng dữ liệu sau ``BuocChuyenKieu`` (không bị sửa tại chỗ).
-
-        Tra ve:
-            Bảng mới có thêm ``doi_tac_la_quoc_gia``, ``nguon_cung`` và ``co_so_gia``.
-
-        Ngoai le:
-            BangRongError: Khi bảng đầu vào rỗng.
-            ThieuCotError: Khi thiếu cột trong ``COT_BAT_BUOC``.
-        """
-        self.kiem_dau_vao(bang)
-
-        # Đảm bảo mã đối tác luôn là chuỗi 3 ký tự kể cả khi hàm được gọi lẻ trong kiểm thử
-        ma_doi_tac = bang["partnerCode"].astype(str).str.zfill(3)
-
-        # Ở dòng nhập (M), đối tác là nước bán; ở dòng xuất (X), đối tác là nước mua
-        if "flowCode" in bang.columns and "ma_iso3_nuoc_nhap" in bang.columns:
-            la_nhap = bang["flowCode"].eq(self.DONG_NHAP)
-            iso_doi_tac = bang["ma_iso3_nuoc_ban"].where(la_nhap, bang["ma_iso3_nuoc_nhap"])
-        else:
-            la_nhap = pd.Series(True, index=bang.index)
-            iso_doi_tac = bang["ma_iso3_nuoc_ban"]
-
-        # Đối tác chỉ là quốc gia hợp lệ khi có mã ISO-3 và không nằm trong danh sách mã vùng
-        la_quoc_gia = iso_doi_tac.notna() & ~ma_doi_tac.isin(self._ma_doi_tac_vung)
-
-        # Gộp đối tác vùng ở dòng nhập về nhan_nguon_khac để giữ đủ 100% mẫu số thị phần
-        nguon_cung = bang["ma_iso3_nuoc_ban"].where(
-            ~(la_nhap & ~la_quoc_gia), self.nhan_nguon_khac
-        )
-        co_so = self.tinh_co_so_gia(bang)
+        la_quoc_gia = self._la_quoc_gia(bang, la_nhap)
+        la_vung_nhap = la_nhap & ~la_quoc_gia
+        nguon_cung = bang["ma_iso3_nuoc_ban"].where(~la_vung_nhap, self.nhan_nguon_khac)
+        co_so = self._co_so_gia(bang, la_nhap)
 
         nhat_ky.info(
-            "%s: vào=%d ra=%d; %d dòng đối tác vùng gộp vào %s; CIF=%d, FOB=%d",
+            "%s: vào=%d ra=%d; %d dòng nhập có đối tác vùng gộp vào %s; CIF=%d, FOB=%d",
             self.ten,
             len(bang),
             len(bang),
-            int((~la_quoc_gia).sum()),
+            int(la_vung_nhap.sum()),
             self.nhan_nguon_khac,
             int((co_so == "CIF").sum()),
             int((co_so == "FOB").sum()),
