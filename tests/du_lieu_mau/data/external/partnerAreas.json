@@ -22,6 +22,17 @@
       "isGroup": false
     },
     {
+      "id": 152,
+      "text": "Chile",
+      "PartnerCode": 152,
+      "PartnerDesc": "Chile",
+      "partnerNote": "Chile",
+      "PartnerCodeIsoAlpha2": "CL",
+      "PartnerCodeIsoAlpha3": "CHL",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
       "id": 699,
       "text": "India",
       "PartnerCode": 699,
@@ -30,6 +41,28 @@
       "PartnerCodeIsoAlpha2": "IN",
       "PartnerCodeIsoAlpha3": "IND",
       "entryEffectiveDate": "1975-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 360,
+      "text": "Indonesia",
+      "PartnerCode": 360,
+      "PartnerDesc": "Indonesia",
+      "partnerNote": "Indonesia",
+      "PartnerCodeIsoAlpha2": "ID",
+      "PartnerCodeIsoAlpha3": "IDN",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 608,
+      "text": "Philippines",
+      "PartnerCode": 608,
+      "PartnerDesc": "Philippines",
+      "partnerNote": "Philippines",
+      "PartnerCodeIsoAlpha2": "PH",
+      "PartnerCodeIsoAlpha3": "PHL",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
       "isGroup": false
     },
     {
