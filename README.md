@@ -24,12 +24,19 @@ Chương trình hợp nhất **2 nguồn dữ liệu độc lập** bằng phép
 
 | Nguồn | Nội dung | Định dạng | Đường dẫn |
 | --- | --- | --- | --- |
-| UN Comtrade | Thương mại gạo theo mã **HS 1006** và **HS 100630** | JSON | `data/raw/un_comtrade/` |
+| UN Comtrade | Thương mại gạo theo tháng 01/2021–12/2025, mã **HS 1006** và **HS 100630**, chiều nhập khẩu và xuất khẩu, mọi nước báo cáo | JSON | `data/raw/un_comtrade/` |
 | World Bank | **Dân số**, **nhóm thu nhập** và **khu vực** của các quốc gia | JSON | `data/raw/world_bank/` |
-| UN Comtrade (bảng mã) | TODO: mô tả hai bảng mã nước | JSON | `data/external/` |
+| UN Comtrade (bảng mã) | Bảng mã nước báo cáo (`Reporters.json`) và đối tác (`partnerAreas.json`): mã số Comtrade, mã ISO3, tên nước, cờ nhóm nước | JSON | `data/external/` |
 | Bảng sự kiện | TODO: mô tả mốc chính sách | CSV | `data/external/` |
 
-TODO: ghi đường link, ngày tải, điều khoản sử dụng của từng nguồn.
+| Nguồn | Địa chỉ | Ngày tải | Điều khoản sử dụng |
+| --- | --- | --- | --- |
+| UN Comtrade | API `https://comtradeapi.un.org/data/v1/get/C/M/HS` (cần khóa, trang chủ https://comtradeplus.un.org) | 01/12/2026 | Chỉ dùng nội bộ cho đồ án, ghi nguồn "Source: UN Comtrade" |
+| UN Comtrade (bảng mã) | `https://comtradeapi.un.org/files/v1/app/reference/` | 01/12/2026 | Như UN Comtrade |
+| World Bank | API `https://api.worldbank.org/v2` (chỉ số `SP.POP.TOTL` và danh mục `country`) | 01/12/2026 | Giấy phép CC BY 4.0 |
+| Bảng sự kiện | TODO | TODO | TODO |
+
+Địa chỉ tải chính xác, kích thước và SHA-256 của từng tệp ghi ở `data/raw/CACH_LAY_DU_LIEU.md`.
 
 ---
 
@@ -127,13 +134,16 @@ vietnam-rice-market-share/
 
 | Lớp | Tệp | Trách nhiệm |
 | --- | --- | --- |
-| `NguonDuLieu` | `lop_co_so.py` | Giao diện chung: mỗi nguồn trả về một DataFrame bằng `nap()`. |
-| `NguonApi` | `lop_co_so.py` | Tải các tệp còn thiếu vào `data/raw/`, có thử lại, rồi để lớp con đọc. |
+| `NguonDuLieu` | `lop_co_so.py` | Lớp trừu tượng: mỗi nguồn đọc thành một DataFrame bằng `nap()`; giữ phần đọc JSON và kiểm cột dùng chung. |
+| `NguonApi` | `lop_co_so.py` | Lớp trừu tượng: tải các tệp còn thiếu vào `data/`, có thử lại và đổi khóa, không ghi đè tệp đã có. |
 | `BoKhoaApi` | `lop_co_so.py` | Giữ các khóa API, bỏ khóa bị máy chủ từ chối. |
 | `BuocLamSach` | `lop_co_so.py` | Giao diện chung cho một bước làm sạch qua `ap_dung()`. |
-| `NguonComtrade` | `nap.py` | Đọc các tệp JSON Comtrade theo danh sách thư mục trong cấu hình, mỗi phía nhập/xuất một lần. |
-| `NguonWorldBank` | `nap.py` | Tải theo trang và đọc danh mục quốc gia, dân số. |
-| `NguonBangMaComtrade` | `nap.py` | Đọc hai bảng mã nước của Comtrade. |
+| `NguonComtrade` | `nap.py` | Tải và đọc các tệp JSON Comtrade theo tháng của một chiều (nhập hoặc xuất). |
+| `NguonWorldBank` | `nap.py` | Lớp trừu tượng: tải và gộp các trang của một bảng World Bank; lớp con làm phẳng bản ghi. |
+| `NguonQuocGia` | `nap.py` | Đọc danh mục quốc gia World Bank (vùng, nhóm thu nhập), bỏ nhóm tổng hợp. |
+| `NguonDanSo` | `nap.py` | Đọc dân số theo nước và năm của World Bank. |
+| `NguonBangMaComtrade` | `nap.py` | Tải và đọc một bảng mã nước của Comtrade. |
+| `BoNguonDuLieu` | `nap.py` | Giữ sáu nguồn API theo tên, tải bù tệp còn thiếu và ghi `CACH_LAY_DU_LIEU.md`. |
 | `NguonCsv` | `nap.py` | Đọc bảng sự kiện CSV. |
 | `LichChinhSach` | `nap.py` | Cho biết tháng thuộc giai đoạn nào và sự kiện nào đang có hiệu lực. |
 | `BoHopNhat` | `nap.py` | Ghép bảng Comtrade với bảng mã, World Bank và lịch chính sách theo nước nhập khẩu. |
@@ -148,7 +158,7 @@ vietnam-rice-market-share/
 | `CauHinh` | `cau_hinh.py` | Đọc và kiểm tra `cau_hinh.yaml`. |
 | `DieuPhoi` | `chay.py` | Chạy từng giai đoạn, ghi tệp trung gian và `tom_tat.json`. |
 
-Lớp ngoại lệ (kế thừa `DoAnError`, trong `lop_co_so.py`): `CauHinhError`, `CoMauQuaNhoError`, TODO.
+Lớp ngoại lệ (kế thừa `DoAnError`, trong `lop_co_so.py`): `CauHinhError`, `CoMauQuaNhoError`, `NguonDuLieuError` (lớp con: `ThieuKhoaApiError`, `TaiDuLieuError`), TODO.
 
 ---
 
