@@ -68,7 +68,6 @@ class KiemDauVaoMixin:
 class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
     """Gộp đối tác vùng thành nguồn khác và ghi cơ sở giá (CIF/FOB)."""
 
-    ten = "chuan_hoa_danh_muc"
     COT_BAT_BUOC = ("partnerCode", "ma_iso3_nuoc_ban", "primaryValue")
     DONG_NHAP = "M"
     SAI_SO_TIEN = 0.5
@@ -89,6 +88,10 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
             ma_3_ky_tu = str(ma).zfill(3)
             self._ma_doi_tac_vung.add(ma_3_ky_tu)
         self.nhan_nguon_khac = nhan_nguon_khac
+    @property
+    def ten(self) -> str:
+        """Trả về tên ngắn của bước để ghi nhật ký."""
+        return "chuan_hoa_danh_muc"
 
     @classmethod
     def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocChuanHoaDanhMuc":
@@ -187,7 +190,6 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
     Ghép thêm cột từ nhập khẩu mã phụ (100630) và xuất khẩu mã chính (1006) theo cùng cặp 
     (tháng, nước nhập, nước bán). Không cộng gộp mã 1006 với 100630 để tránh đếm lặp."""
 
-    ten = "ghep_nguon_phu"
     COT_BAT_BUOC = (*KHOA_GHEP, "flowCode", "cmdCode", "primaryValue", "netWgt", "isNetWgtEstimated")
     KHOA_NAM: ClassVar[list[str]] = ["ma_iso3_nuoc_nhap", "ma_iso3_nuoc_ban", "nam"]
     COT_SO_LIEU: ClassVar[list[str]] = ["primaryValue", "netWgt", "isNetWgtEstimated"]
@@ -205,6 +207,10 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
         self.ma_chinh = str(ma_chinh)
         self.ma_phu = str(ma_phu)
         self.ty_so_xuat_nhap_toi_thieu = float(ty_so_xuat_nhap_toi_thieu)
+    @property
+    def ten(self) -> str:
+        """Trả về tên ngắn của bước để ghi nhật ký."""
+        return "ghep_nguon_phu"
     
     @classmethod
     def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocGhepNguonPhu":
@@ -426,7 +432,6 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
     2. Giá trị nhập khẩu nhân ``he_so_xuat_nam`` (khối lượng/USD khai thật phía nước xuất cùng năm).
     3. Để thiếu (``NaN``) nếu cả hai nguồn trên đều không có; tuyệt đối không ghi đè ``netWgt``.
     """
-    ten = "hieu_chinh_khoi_luong"
     COT_BAT_BUOC = (*KHOA_GHEP, "primaryValue", "netWgt", "isNetWgtEstimated", "he_so_xuat_nam")
     KG_MOI_TAN = 1000.0
     SO_DON_GIA_TOI_THIEU = 4
@@ -440,6 +445,10 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
         super().__init__()
         self.he_so_tukey = float(he_so_tukey)
         self._hang_rao = None
+    @property
+    def ten(self) -> str:
+        """Trả về tên ngắn của bước để ghi nhật ký."""
+        return "hieu_chinh_khoi_luong"
 
     @classmethod
     def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocHieuChinhKhoiLuong":
