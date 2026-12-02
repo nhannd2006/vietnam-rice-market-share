@@ -1,0 +1,90 @@
+{
+  "results": [
+    {
+      "id": 899,
+      "text": "Areas, nes",
+      "PartnerCode": 899,
+      "PartnerDesc": "Areas, nes",
+      "partnerNote": "Areas, not elsewhere specified",
+      "PartnerCodeIsoAlpha3": "_X ",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 36,
+      "text": "Australia",
+      "PartnerCode": 36,
+      "PartnerDesc": "Australia",
+      "partnerNote": "Australia",
+      "PartnerCodeIsoAlpha2": "AU",
+      "PartnerCodeIsoAlpha3": "AUS",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 152,
+      "text": "Chile",
+      "PartnerCode": 152,
+      "PartnerDesc": "Chile",
+      "partnerNote": "Chile",
+      "PartnerCodeIsoAlpha2": "CL",
+      "PartnerCodeIsoAlpha3": "CHL",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 699,
+      "text": "India",
+      "PartnerCode": 699,
+      "PartnerDesc": "India",
+      "partnerNote": "India",
+      "PartnerCodeIsoAlpha2": "IN",
+      "PartnerCodeIsoAlpha3": "IND",
+      "entryEffectiveDate": "1975-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 360,
+      "text": "Indonesia",
+      "PartnerCode": 360,
+      "PartnerDesc": "Indonesia",
+      "partnerNote": "Indonesia",
+      "PartnerCodeIsoAlpha2": "ID",
+      "PartnerCodeIsoAlpha3": "IDN",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 608,
+      "text": "Philippines",
+      "PartnerCode": 608,
+      "PartnerDesc": "Philippines",
+      "partnerNote": "Philippines",
+      "PartnerCodeIsoAlpha2": "PH",
+      "PartnerCodeIsoAlpha3": "PHL",
+      "entryEffectiveDate": "1900-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 704,
+      "text": "Viet Nam",
+      "PartnerCode": 704,
+      "PartnerDesc": "Viet Nam",
+      "partnerNote": "Viet Nam",
+      "PartnerCodeIsoAlpha2": "VN",
+      "PartnerCodeIsoAlpha3": "VNM",
+      "entryEffectiveDate": "1975-01-01T00:00:00",
+      "isGroup": false
+    },
+    {
+      "id": 0,
+      "text": "World",
+      "PartnerCode": 0,
+      "PartnerDesc": "World",
+      "partnerNote": "World",
+      "PartnerCodeIsoAlpha3": "W00",
+      "entryEffectiveDate": "1901-01-01T00:00:00",
+      "isGroup": true
+    }
+  ]
+}
