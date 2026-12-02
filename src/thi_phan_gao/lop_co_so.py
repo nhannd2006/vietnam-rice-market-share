@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import http.client
+import json
 import logging
 import os
 import time
@@ -41,7 +42,9 @@ class TaiDuLieuError(NguonDuLieuError):
 
 
 class NguonDuLieu(ABC):
-    """Giao diện chung: mỗi nguồn trả về một bảng DataFrame bằng nap()."""
+    """Một nguồn dữ liệu thô: lớp con đọc nguồn thành bảng bằng nap().
+    Lớp cha giữ phần dùng chung khi đọc: giải mã JSON và kiểm cột bắt buộc, báo lỗi nêu tên tệp.
+    """
 
     @abstractmethod
     def nap(self) -> pd.DataFrame:
@@ -52,6 +55,50 @@ class NguonDuLieu(ABC):
             NguonDuLieuError: khi thiếu tệp hoặc tệp hỏng.
         """
 
+    @staticmethod
+    def giai_ma_json(noi_dung: bytes) -> object:
+        """Giải mã nội dung JSON (UTF-8).
+        Tham số:
+            noi_dung: các byte đọc từ tệp hoặc máy chủ trả về.
+        Trả về:
+            Đối tượng Python đã giải mã; None nếu không phải JSON hợp lệ.
+        """
+        try:
+            return json.loads(noi_dung.decode("utf-8"))
+        except ValueError:  # gồm cả JSON sai cú pháp lẫn lỗi giải mã UTF-8
+            return None
+
+    @staticmethod
+    def doc_json(tep: Path) -> object:
+        """Đọc một tệp JSON.
+        Tham số:
+            tep: đường dẫn tệp.
+        Trả về:
+            Đối tượng Python đã giải mã.
+        Ngoại lệ:
+            NguonDuLieuError: khi tệp không có hoặc không phải JSON hợp lệ (thông báo nêu tên tệp).
+        """
+        if not tep.exists():
+            raise NguonDuLieuError(f"Không tìm thấy tệp {tep}")
+        du_lieu = NguonDuLieu.giai_ma_json(tep.read_bytes())
+        if du_lieu is None:
+            raise NguonDuLieuError(f"Tệp {tep} không phải JSON hợp lệ")
+        return du_lieu
+
+    @staticmethod
+    def kiem_cot(bang: pd.DataFrame, cot_can: list[str], tep: Path) -> None:
+        """Kiểm bảng đọc từ một tệp có đủ các cột bắt buộc.
+        Tham số:
+            bang: bảng vừa đọc.
+            cot_can: các cột phải có.
+            tep: tệp nguồn của bảng, để nêu trong thông báo lỗi.
+        Ngoại lệ:
+            NguonDuLieuError: khi thiếu cột (thông báo nêu tên tệp và tên cột).
+        """
+        thieu = [cot for cot in cot_can if cot not in bang.columns]
+        if thieu:
+            raise NguonDuLieuError(f"Tệp {tep} thiếu cột {thieu}")
+
     def __repr__(self) -> str:
         """Tên lớp, dùng khi ghi nhật ký."""
         return f"{type(self).__name__}()"
@@ -59,8 +106,9 @@ class NguonDuLieu(ABC):
 
 class NguonApi(NguonDuLieu):
     """Nguồn lấy qua API: tải tệp còn thiếu vào data/ (có thử lại), rồi lớp con đọc.
-    Dữ liệu thô là bất biến: chỉ ghi tệp chưa có và chỉ khi nội dung đúng; tệp đã có
-    thì không ghi đè, không xóa. Quan hệ chứa: mỗi nguồn giữ một BoKhoaApi.
+    Dữ liệu thô là bất biến: chỉ ghi tệp chưa có và chỉ khi nội dung đúng; tệp đã có thì không
+    ghi đè, không xóa. Lớp con khai danh sách tệp cần có và cách kiểm nội dung. Quan hệ chứa: mỗi
+    nguồn giữ một BoKhoaApi.
     """
 
     SO_LAN_THU = 5  # số lần thử một tệp trước khi bỏ cuộc
@@ -105,7 +153,7 @@ class NguonApi(NguonDuLieu):
     def tep_con_thieu(self) -> list[Path]:
         """Các tệp còn thiếu hoặc chưa dùng được.
         Trả về:
-            Danh sách đường dẫn; rỗng nghĩa là đã đủ.
+            Danh sách đường dẫn; rỗng nghĩa là đã đủ, không cần mạng.
         """
         return [tep for tep in self.danh_sach_tep() if not self.tep_hop_le(tep)]
 
@@ -137,7 +185,7 @@ class NguonApi(NguonDuLieu):
 
     def tai_mot_tep(self, url: str, tep: Path) -> bool:
         """Tải một tệp: thử lại khi lỗi mạng, đổi khóa khi khóa bị từ chối.
-        Tệp đã có thì không đụng tới; nếu tệp có mà hỏng thì báo lỗi, không tự ghi đè.
+        Tệp đã có thì không tải lại; nếu tệp có mà hỏng thì báo lỗi, không tự ghi đè.
         Tham số:
             url: địa chỉ tải.
             tep: tệp lưu kết quả.
@@ -193,10 +241,14 @@ class NguonApi(NguonDuLieu):
                 self.tai_mot_tep(url, tep)
         return self.tep_con_thieu
 
+    def __repr__(self) -> str:
+        """Tên lớp và số tệp nguồn cần có, dùng khi ghi nhật ký."""
+        return f"{type(self).__name__}({len(self.danh_sach_tep())} tệp)"
+
 
 class BoKhoaApi:
     """Bộ khóa API còn dùng được; khóa bị máy chủ từ chối thì bị bỏ khỏi bộ.
-    Khóa đọc từ biến môi trường, không ghi trong mã hay tệp.
+    Khóa đọc từ biến môi trường, không ghi trong mã hay tệp, và không in ra nhật ký.
     """
 
     def __init__(self, ds_khoa: list[str], ten_bien: str = "") -> None:
@@ -205,7 +257,7 @@ class BoKhoaApi:
             ds_khoa: các khóa API, theo thứ tự dùng.
             ten_bien: tên biến môi trường đã đọc khóa, chỉ để nhắc trong thông báo lỗi.
         """
-        self.ds_khoa = list(ds_khoa)
+        self._ds_khoa = list(ds_khoa)
         self.ten_bien = ten_bien
 
     @classmethod
@@ -222,7 +274,7 @@ class BoKhoaApi:
 
     def __len__(self) -> int:
         """Số khóa còn dùng được."""
-        return len(self.ds_khoa)
+        return len(self._ds_khoa)
 
     @property
     def khoa_hien_tai(self) -> str:
@@ -232,21 +284,21 @@ class BoKhoaApi:
         Ngoại lệ:
             ThieuKhoaApiError: khi không còn khóa nào.
         """
-        if not self.ds_khoa:
+        if not self._ds_khoa:
             raise ThieuKhoaApiError(
                 "Cần tải dữ liệu nhưng không còn khóa API dùng được. "
                 f"Đặt biến môi trường {self.ten_bien} (nhiều khóa cách nhau bằng dấu phẩy)."
             )
-        return self.ds_khoa[0]
+        return self._ds_khoa[0]
 
     def bo_khoa_hien_tai(self) -> None:
         """Bỏ khóa đang dùng vì bị máy chủ từ chối (sai khóa hoặc hết hạn mức trong ngày)."""
-        self.ds_khoa.pop(0)
+        self._ds_khoa.pop(0)
         nhat_ky.warning("bỏ một khóa bị từ chối, còn %d khóa", len(self))
 
     def __repr__(self) -> str:
-        """Không in giá trị khóa để khóa không lọt vào nhật ký."""
-        return f"BoKhoaApi({len(self)} khóa)"
+        """Chỉ in số khóa, không in giá trị khóa để khóa không lọt vào nhật ký."""
+        return f"{type(self).__name__}({len(self)} khóa)"
 
 
 class BuocLamSach(ABC):
