@@ -88,6 +88,7 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
             ma_3_ky_tu = str(ma).zfill(3)
             self._ma_doi_tac_vung.add(ma_3_ky_tu)
         self.nhan_nguon_khac = nhan_nguon_khac
+
     @property
     def ten(self) -> str:
         """Trả về tên ngắn của bước để ghi nhật ký."""
@@ -207,11 +208,12 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
         self.ma_chinh = str(ma_chinh)
         self.ma_phu = str(ma_phu)
         self.ty_so_xuat_nhap_toi_thieu = float(ty_so_xuat_nhap_toi_thieu)
+
     @property
     def ten(self) -> str:
         """Trả về tên ngắn của bước để ghi nhật ký."""
         return "ghep_nguon_phu"
-    
+
     @classmethod
     def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocGhepNguonPhu":
         """Dựng đối tượng từ mục ``du_lieu`` và ``nguong`` trong ``cau_hinh.yaml``.
@@ -219,7 +221,11 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
         Tra ve: Đối tượng ``BuocGhepNguonPhu`` đã nạp đủ tham số."""
         dl = cau_hinh["du_lieu"]
         nguong = cau_hinh["nguong"]
-        return cls(ma_chinh=dl["ma_hs_thi_phan"], ma_phu = dl["ma_hs_phu_thuoc"], ty_so_xuat_nhap_toi_thieu=nguong["ty_so_xuat_nhap_toi_thieu"])
+        return cls(
+            ma_chinh=dl["ma_hs_thi_phan"],
+            ma_phu=dl["ma_hs_phu_thuoc"],
+            ty_so_xuat_nhap_toi_thieu=nguong["ty_so_xuat_nhap_toi_thieu"],
+        )
     
     def __repr__(self) -> str:
         """Trả về chuỗi biểu diễn đối tượng dạng lời gọi khởi tạo.
@@ -445,6 +451,7 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
         super().__init__()
         self.he_so_tukey = float(he_so_tukey)
         self._hang_rao = None
+
     @property
     def ten(self) -> str:
         """Trả về tên ngắn của bước để ghi nhật ký."""
