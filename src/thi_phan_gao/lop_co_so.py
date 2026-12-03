@@ -267,8 +267,10 @@ class BuocLamSach(ABC):
     Mỗi lớp con làm đúng một việc và cài đè ap_dung; BoLamSach chạy các bước lần lượt.
     """
 
-    #: tên ngắn của bước, dùng ghi nhật ký
-    ten = "buoc"
+    @property
+    @abstractmethod
+    def ten(self) -> str:
+        """Tên ngắn của bước, dùng ghi nhật ký."""
 
     @abstractmethod
     def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
