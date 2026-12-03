@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Dữ liệu và kết quả chạy (không đưa lên GitHub)
+/data/
+/ket_qua/
