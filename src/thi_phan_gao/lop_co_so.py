@@ -10,11 +10,13 @@ import time
 import urllib.error
 import urllib.request
 from abc import ABC, abstractmethod
+from collections.abc import Sequence
 from pathlib import Path
 
 import pandas as pd
 
 nhat_ky = logging.getLogger(__name__)
+KHOA_THONG_KE_LAM_SACH = "thong_ke_lam_sach"
 
 
 class DoAnError(Exception):
@@ -301,9 +303,106 @@ class BoKhoaApi:
         return f"{type(self).__name__}({len(self)} khóa)"
 
 
+class DuLieuKhongHopLeError(DoAnError):
+    """Lỗi khi bảng dữ liệu đưa vào một bước xử lý không đạt yêu cầu."""
+
+
+class BangRongError(DuLieuKhongHopLeError):
+    """Bảng không có dòng nào."""
+
+
+class ThieuCotError(DuLieuKhongHopLeError):
+    """Bảng thiếu một hoặc nhiều cột bắt buộc."""
+
+
+class CotToanThieuError(DuLieuKhongHopLeError):
+    """Một cột cần dữ liệu không có giá trị nào."""
+
+
+class KhoaTrungError(DuLieuKhongHopLeError):
+    """Khóa của bảng bị trùng trong khi phải duy nhất."""
+
+
+def kiem_tra_bang(
+    bang: pd.DataFrame,
+    cot_bat_buoc: Sequence[str],
+    cot_can_gia_tri: Sequence[str],
+    ten: str,
+) -> None:
+    """Kiểm tra cấu trúc bảng và các cột cần ít nhất một giá trị.
+
+    Tham so:
+        bang: bảng cần kiểm.
+        cot_bat_buoc: cột phải có trong bảng.
+        cot_can_gia_tri: cột phải có và chứa ít nhất một giá trị không thiếu.
+        ten: tên công đoạn dùng trong thông báo lỗi.
+    Ngoai le:
+        DuLieuKhongHopLeError: khi bảng rỗng, thiếu cột, trùng tên cột hoặc cột toàn thiếu.
+    """
+    if len(bang.index) == 0:
+        raise BangRongError(f"{ten}: bảng không có dòng nào")
+
+    cot_trung = bang.columns[bang.columns.duplicated()].unique().tolist()
+    if cot_trung:
+        raise DuLieuKhongHopLeError(f"{ten}: tên cột bị trùng {cot_trung}")
+
+    cac_cot_can = dict.fromkeys((*cot_bat_buoc, *cot_can_gia_tri))
+    cot_thieu = [cot for cot in cac_cot_can if cot not in bang.columns]
+    if cot_thieu:
+        raise ThieuCotError(f"{ten}: thiếu cột bắt buộc {cot_thieu}")
+
+    cot_toan_thieu = [cot for cot in cot_can_gia_tri if bang[cot].isna().all()]
+    if cot_toan_thieu:
+        raise CotToanThieuError(f"{ten}: cột toàn giá trị thiếu {cot_toan_thieu}")
+
+
 class BuocLamSach(ABC):
-    """Mot buoc lam sach; moi lop con trong lam_sach.py lam mot viec."""
+    """Giao diện của một bước làm sạch, nhận và trả về một DataFrame."""
+
+    @property
+    @abstractmethod
+    def ten(self) -> str:
+        """Tên ngắn của bước, dùng để ghi nhật ký."""
 
     @abstractmethod
     def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
-        """Ap dung buoc lam sach len ban sao cua df va tra ve bang moi."""
+        """Áp dụng bước làm sạch lên bảng.
+
+        Tham so:
+            df: bảng đầu vào của bước.
+        Tra ve:
+            Bảng sau khi thực hiện bước làm sạch.
+        Ngoai le:
+            DuLieuKhongHopLeError: khi bảng không đáp ứng yêu cầu của bước.
+        """
+
+    def kiem_tra_cot(
+        self,
+        bang: pd.DataFrame,
+        cot_can_co: Sequence[str],
+        *,
+        cot_can_gia_tri: Sequence[str] = (),
+    ) -> None:
+        """Kiểm tra riêng sự hiện diện của cột và yêu cầu có dữ liệu.
+
+        Tham so:
+            bang: bảng đầu vào của bước.
+            cot_can_co: cột phải có trong bảng, có thể toàn giá trị thiếu.
+            cot_can_gia_tri: cột phải có và chứa ít nhất một giá trị không thiếu.
+        Ngoai le:
+            DuLieuKhongHopLeError: khi cấu trúc bảng hoặc cột cần dùng không hợp lệ.
+        """
+        kiem_tra_bang(bang, cot_can_co, cot_can_gia_tri, self.ten)
+
+    @staticmethod
+    def ghi_thong_ke(bang: pd.DataFrame, **so_dem: int) -> pd.DataFrame:
+        """Gắn số ô hoặc dòng vừa xử lý vào bảng kết quả của bước.
+
+        Tham so:
+            bang: bảng kết quả của bước.
+            so_dem: số đếm theo khóa của BaoCaoLamSach, chỉ ghi phần xử lý ở bước này.
+        Tra ve:
+            Bảng kết quả có kèm số đếm.
+        """
+        bang.attrs[KHOA_THONG_KE_LAM_SACH] = so_dem
+        return bang

@@ -137,7 +137,7 @@ vietnam-rice-market-share/
 | `NguonDuLieu` | `lop_co_so.py` | Lớp trừu tượng: mỗi nguồn đọc thành một DataFrame bằng `nap()`; giữ phần đọc JSON và kiểm cột dùng chung. |
 | `NguonApi` | `lop_co_so.py` | Lớp trừu tượng: tải các tệp còn thiếu vào `data/`, có thử lại và đổi khóa, không ghi đè tệp đã có. |
 | `BoKhoaApi` | `lop_co_so.py` | Giữ các khóa API, bỏ khóa bị máy chủ từ chối. |
-| `BuocLamSach` | `lop_co_so.py` | Giao diện chung cho một bước làm sạch qua `ap_dung()`. |
+| `BuocLamSach` | `lop_co_so.py` | Giao diện chung gồm thuộc tính `ten` và phương thức `ap_dung()`. |
 | `NguonComtrade` | `nap.py` | Tải và đọc các tệp JSON Comtrade theo tháng của một chiều (nhập hoặc xuất). |
 | `NguonWorldBank` | `nap.py` | Lớp trừu tượng: tải và gộp các trang của một bảng World Bank; lớp con làm phẳng bản ghi. |
 | `NguonQuocGia` | `nap.py` | Đọc danh mục quốc gia World Bank (vùng, nhóm thu nhập), bỏ nhóm tổng hợp. |
@@ -149,7 +149,7 @@ vietnam-rice-market-share/
 | `BoHopNhat` | `nap.py` | Ghép bảng Comtrade với bảng mã, World Bank và lịch chính sách theo nước nhập khẩu. |
 | TODO: 6 lớp con của `BuocLamSach` | `lam_sach.py` | TODO: mỗi lớp một dòng. |
 | `BoLamSach` | `lam_sach.py` | Chạy lần lượt các bước làm sạch trên bản sao của bảng. |
-| `BaoCaoLamSach` | `lam_sach.py` | So bảng trước và sau làm sạch, xuất đúng bốn khóa thống kê. |
+| `BaoCaoLamSach` | `lam_sach.py` | Tổng hợp bốn số đếm do các bước làm sạch ghi nhận. |
 | `ThiTruongNhapKhau` | `phan_tich.py` | Giữ số liệu nhập gạo của một nước theo tháng và nguồn cung. |
 | `NhomThiTruong` | `phan_tich.py` | Tính thị phần và phần giữ lại của một nhóm nước. |
 | `CuongDoNhapKhau` | `phan_tich.py` | Tính cường độ nhập khẩu bình quân đầu người và chọn thị trường cường độ cao, thị phần thấp. |
@@ -158,14 +158,26 @@ vietnam-rice-market-share/
 | `CauHinh` | `cau_hinh.py` | Đọc và kiểm tra `cau_hinh.yaml`. |
 | `DieuPhoi` | `chay.py` | Chạy từng giai đoạn, ghi tệp trung gian và `tom_tat.json`. |
 
-Lớp ngoại lệ (kế thừa `DoAnError`, trong `lop_co_so.py`): `CauHinhError`, `CoMauQuaNhoError`, `NguonDuLieuError` (lớp con: `ThieuKhoaApiError`, `TaiDuLieuError`), TODO.
+Lớp ngoại lệ trong `lop_co_so.py` kế thừa `DoAnError`. Họ lỗi làm sạch gồm
+`DuLieuKhongHopLeError` và bốn lỗi con `BangRongError`, `ThieuCotError`, `CotToanThieuError`,
+`KhoaTrungError`. Các lỗi khác gồm `CauHinhError`, `CoMauQuaNhoError` và `NguonDuLieuError`
+(với hai lớp con `ThieuKhoaApiError`, `TaiDuLieuError`).
 
 ---
 
 ## Quyết định làm sạch dữ liệu
 
+Khi dùng `kiem_tra_cot()` trong một bước, truyền các cột cần có và chỉ thêm vào
+`cot_can_gia_tri` những cột mà bước đó thực sự cần ít nhất một giá trị.
+
+Mỗi bước có thể ghi số ô hoặc dòng đã xử lý. Ví dụ, bước lọc dòng gọi
+`self.ghi_thong_ke(bang_ket_qua, ban_ghi_trung=so_dong_da_loai)`.
+Gọi `thong_ke_lam_sach(truoc, sau)` trên DataFrame kết quả trước khi ghi CSV để giữ số đếm
+của từng bước, kể cả khi bước ghép bảng làm thay đổi số dòng.
+
 | Khuyết tật gặp phải | Cách xử lý | Lý do chọn cách đó |
 | --- | --- | --- |
+| Bảng rỗng, thiếu cột bắt buộc hoặc cột nhận diện giao dịch hay `primaryValue` toàn thiếu | Dừng và báo lỗi cấu trúc tương ứng | Bước sau cần nhận diện giao dịch và có giá trị để xử lý. Các cột như `netWgt` có thể toàn thiếu để bước hiệu chỉnh xử lý tiếp. |
 | Phân rã bản ghi (record breakdown): một giao dịch xuất hiện ở nhiều dòng chi tiết | Chỉ giữ dòng tổng hợp `partner2Code=0`, `customsCode=C00`, `motCode=0` | Tránh tính trùng giao dịch |
 | Khối lượng ước tính SUV (`flag=6`), đặc biệt tại Philippines 2021–2023 | TODO | TODO |
 | TODO | TODO | TODO |
