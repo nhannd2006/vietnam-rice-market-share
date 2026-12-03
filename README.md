@@ -1,66 +1,191 @@
 # Thị phần gạo Việt Nam khi Ấn Độ hạn chế xuất khẩu gạo trắng giai đoạn 2021 - 2025
 
 > **Đồ án cuối kỳ môn MTH10605 – Python cho Khoa học Dữ liệu**  
-> Trường Đại học Khoa học Tự nhiên, Đại học Quốc gia TP. Hồ Chí Minh (ĐH KHTN, ĐHQG-HCM)
+> Trường Đại học Khoa học Tự nhiên, Đại học Quốc gia TP. Hồ Chí Minh (ĐH KHTN, ĐHQG-HCM)  
+> Thành viên và số commit: xem [PHAN_CONG.md](PHAN_CONG.md).
+
+Dự án xây dựng một chương trình Python hoàn chỉnh, tổ chức theo lập trình hướng đối tượng (OOP) và **tái lập được hoàn toàn** nhằm phân tích mô tả diễn biến thị phần gạo Việt Nam trong tổng kim ngạch nhập khẩu gạo của các quốc gia báo cáo giai đoạn **2021–2025** — đặt trong bối cảnh **trước, trong và sau lệnh hạn chế xuất khẩu gạo của Ấn Độ**. Mọi tham số đường dẫn, ngưỡng và mốc giai đoạn nằm trong `cau_hinh.yaml`; chương trình chạy bằng một lệnh duy nhất qua `chay.py`.
 
 ---
 
-## 1. Giới thiệu & Mục tiêu
-
-Dự án xây dựng một chương trình Python hoàn chỉnh, tổ chức theo lập trình hướng đối tượng (OOP) và **tái lập được hoàn toàn** nhằm phân tích mô tả diễn biến thị phần gạo Việt Nam trong tổng kim ngạch nhập khẩu gạo của các quốc gia báo cáo giai đoạn **2021–2025** — đặt trong bối cảnh **trước, trong và sau lệnh hạn chế xuất khẩu gạo của Ấn Độ**.
-
----
-
-## 2. Câu hỏi phân tích chính
+## Câu hỏi phân tích
 
 1. **Biến động & mức độ giữ lại thị phần:**  
    Trong giai đoạn Ấn Độ hạn chế xuất khẩu gạo trắng (07/2023 – 09/2024), thị phần gạo Việt Nam trong nhập khẩu của các nước báo cáo thay đổi bao nhiêu, tập trung ở nhóm nước nào (xét theo mức thu nhập và mức độ phụ thuộc vào gạo Ấn Độ), và giữ lại được bao nhiêu sau khi lệnh hạn chế được nới lỏng (có xét đến hiệu ứng cơ cấu vs. nội tại và độ nhạy)?
 
 2. **Dư địa mở rộng thị trường ngoài nhóm truyền thống:**  
-   Ngoài 3 thị trường truyền thống (**Indonesia, Philippines, Malaysia**), những quốc gia và nhóm thu nhập nào có cường độ nhập khẩu gạo bình quân đầu người (**USD/người**) cao nhưng nhưng thị phần gạo Việt Nam vẫn còn thấp?
+   Ngoài 3 thị trường truyền thống (**Indonesia, Philippines, Malaysia**), những quốc gia và nhóm thu nhập nào có cường độ nhập khẩu gạo bình quân đầu người (**USD/người**) cao nhưng thị phần gạo Việt Nam vẫn còn thấp?
 
 ---
 
-## 3. Dữ liệu & Xử lý kỹ thuật
+## Nguồn dữ liệu
 
-### Nguồn dữ liệu
 Chương trình hợp nhất **2 nguồn dữ liệu độc lập** bằng phép `merge` theo khóa chuẩn hóa:
-- **UN Comtrade:** Dữ liệu thương mại gạo theo mã **HS 1006** và **HS 100630**.
-- **World Bank:** Dữ liệu **dân số**, **nhóm thu nhập** và **khu vực** của các quốc gia.
 
-### Xử lý làm sạch dữ liệu trọng yếu
-- **Lỗi phân rã bản ghi (record breakdown):** Lọc giữ đúng dòng tổng hợp theo quy ước `partner2Code=0`, `customsCode=C00`, `motCode=0` để tránh tính trùng giao dịch.
-- **Lỗi khối lượng ước tính SUV (`flag=6`):** Phát hiện và xử lý triệt để các bản ghi có khối lượng ước tính từ đơn giá chuẩn (đặc biệt tại **Philippines giai đoạn 2021–2023**).
+| Nguồn | Nội dung | Định dạng | Đường dẫn |
+| --- | --- | --- | --- |
+| UN Comtrade | Thương mại gạo theo tháng 01/2021–12/2025, mã **HS 1006** và **HS 100630**, chiều nhập khẩu và xuất khẩu, mọi nước báo cáo | JSON | `data/raw/un_comtrade/` |
+| World Bank | **Dân số**, **nhóm thu nhập** và **khu vực** của các quốc gia | JSON | `data/raw/world_bank/` |
+| UN Comtrade (bảng mã) | Bảng mã nước báo cáo (`Reporters.json`) và đối tác (`partnerAreas.json`): mã số Comtrade, mã ISO3, tên nước, cờ nhóm nước | JSON | `data/external/` |
+| Bảng sự kiện | TODO: mô tả mốc chính sách | CSV | `data/external/` |
+
+| Nguồn | Địa chỉ | Ngày tải | Điều khoản sử dụng |
+| --- | --- | --- | --- |
+| UN Comtrade | API `https://comtradeapi.un.org/data/v1/get/C/M/HS` (cần khóa, trang chủ https://comtradeplus.un.org) | 01/12/2026 | Chỉ dùng nội bộ cho đồ án, ghi nguồn "Source: UN Comtrade" |
+| UN Comtrade (bảng mã) | `https://comtradeapi.un.org/files/v1/app/reference/` | 01/12/2026 | Như UN Comtrade |
+| World Bank | API `https://api.worldbank.org/v2` (chỉ số `SP.POP.TOTL` và danh mục `country`) | 01/12/2026 | Giấy phép CC BY 4.0 |
+| Bảng sự kiện | TODO | TODO | TODO |
+
+Địa chỉ tải chính xác, kích thước và SHA-256 của từng tệp ghi ở `data/raw/CACH_LAY_DU_LIEU.md`.
 
 ---
 
-## 4. Yêu cầu kiến trúc & Kỹ thuật
+## Cách chạy
 
-- **Thiết kế hướng đối tượng (OOP):** Sử dụng lớp cơ sở trừu tượng (`abc.ABC`), kế thừa, quan hệ chứa (composition) và hệ thống lớp ngoại lệ riêng.
-- **Giao diện lập trình:** Thiết kế **6 hàm giao diện công khai** cho toàn bộ quy trình nạp, làm sạch, tổng hợp, trả lời câu hỏi và vẽ biểu đồ.
-- **Cấu hình tách biệt:** Toàn bộ tham số đường dẫn, ngưỡng và mốc giai đoạn được quản lý qua tệp `cau_hinh.yaml`.
-- **Kiểm thử tự động:** Sử dụng `pytest` với tối thiểu **12 test case**, bao phủ đầy đủ các trường hợp biên và tính bất biến của dữ liệu/chỉ tiêu.
+TODO: kiểm tra lại toàn bộ dãy lệnh trên một máy sạch.
 
----
-
-## 5. Cài đặt môi trường (tham khảo)
-
+**Windows (PowerShell):**
 ```powershell
-# Tạo và kích hoạt môi trường ảo (Windows PowerShell)
+git clone https://github.com/nhannd2006/vietnam-rice-market-share.git
+cd vietnam-rice-market-share
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-
-# Cài đặt các thư viện cần thiết
 pip install -r requirements.txt
-```
-
-Chạy kiểm thử:
-```powershell
+python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
 pytest -q
 ```
 
+**macOS / Linux / Git Bash:**
+```bash
+git clone https://github.com/nhannd2006/vietnam-rice-market-share.git
+cd vietnam-rice-market-share
+python -m venv .venv
+source .venv/bin/activate        # Git Bash tren Windows: source .venv/Scripts/activate
+pip install -r requirements.txt
+python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
+pytest -q
+```
+
+**Lấy dữ liệu thô:** thư mục `data/` không nằm trong Git. Cần có dữ liệu trong `data/raw/` và `data/external/` trước khi chạy:
+
+1. Chép sẵn hai thư mục này vào kho (nếu đã có dữ liệu): không cần khóa.
+2. Tải từ UN Comtrade và World Bank: đặt khóa API của UN Comtrade vào biến môi trường `COMTRADE_KEY` (nhiều khóa cách nhau bằng dấu phẩy) rồi chạy giai đoạn nạp. Tệp đã có thì không tải lại.
+
+```powershell
+$env:COMTRADE_KEY = "khoa1,khoa2"      # PowerShell
+python chay.py --giai-doan nap
+```
+
+```bash
+export COMTRADE_KEY="khoa1,khoa2"      # macOS / Linux / Git Bash
+python chay.py --giai-doan nap
+```
+
+Địa chỉ tải, kích thước và SHA-256 từng tệp ghi ở `data/raw/CACH_LAY_DU_LIEU.md`.
+
 ---
 
-## 6. Thành viên thực hiện
+## Cấu trúc thư mục
 
-*Đang cập nhật danh sách thành viên nhóm.*
+```
+vietnam-rice-market-share/
+|-- README.md
+|-- PHAN_CONG.md
+|-- requirements.txt
+|-- cau_hinh.yaml
+|-- chay.py
+|-- .gitignore
+|-- data/
+|   |-- raw/          # du lieu goc, chi doc
+|   |-- external/     # bang tra cuu tu nguon ngoai
+|   |-- interim/      # du lieu trung gian, sinh ra tu ma
+|   `-- processed/    # du lieu sach cho phan tich
+|-- src/
+|   `-- thi_phan_gao/
+|       |-- __init__.py
+|       |-- cau_hinh.py
+|       |-- lop_co_so.py
+|       |-- nap.py
+|       |-- lam_sach.py
+|       |-- phan_tich.py
+|       `-- bieu_do.py
+|-- tests/
+|   |-- du_lieu_mau/
+|   |-- test_nap.py
+|   |-- test_lam_sach.py
+|   |-- test_phan_tich.py
+|   `-- test_bieu_do.py
+|-- notebooks/
+|   `-- 1.0-khao-sat-ban-dau.ipynb
+|-- ket_qua/
+|   |-- hinh/
+|   |-- bang/
+|   |-- tom_tat.json
+|   `-- nhat_ky.log
+`-- tai_lieu/
+    |-- BAO_CAO.pdf
+    |-- SLIDE.pdf
+    `-- tu_dien_du_lieu.md
+```
+
+---
+
+## Danh sách lớp
+
+| Lớp | Tệp | Trách nhiệm |
+| --- | --- | --- |
+| `NguonDuLieu` | `lop_co_so.py` | Lớp trừu tượng: mỗi nguồn đọc thành một DataFrame bằng `nap()`; giữ phần đọc JSON và kiểm cột dùng chung. |
+| `NguonApi` | `lop_co_so.py` | Lớp trừu tượng: tải các tệp còn thiếu vào `data/`, có thử lại và đổi khóa, không ghi đè tệp đã có. |
+| `BoKhoaApi` | `lop_co_so.py` | Giữ các khóa API, bỏ khóa bị máy chủ từ chối. |
+| `BuocLamSach` | `lop_co_so.py` | Giao diện chung cho một bước làm sạch qua `ap_dung()`. |
+| `NguonComtrade` | `nap.py` | Tải và đọc các tệp JSON Comtrade theo tháng của một chiều (nhập hoặc xuất). |
+| `NguonWorldBank` | `nap.py` | Lớp trừu tượng: tải và gộp các trang của một bảng World Bank; lớp con làm phẳng bản ghi. |
+| `NguonQuocGia` | `nap.py` | Đọc danh mục quốc gia World Bank (vùng, nhóm thu nhập), bỏ nhóm tổng hợp. |
+| `NguonDanSo` | `nap.py` | Đọc dân số theo nước và năm của World Bank. |
+| `NguonBangMaComtrade` | `nap.py` | Tải và đọc một bảng mã nước của Comtrade. |
+| `BoNguonDuLieu` | `nap.py` | Giữ sáu nguồn API theo tên, tải bù tệp còn thiếu và ghi `CACH_LAY_DU_LIEU.md`. |
+| `NguonCsv` | `nap.py` | Đọc bảng sự kiện CSV. |
+| `LichChinhSach` | `nap.py` | Cho biết tháng thuộc giai đoạn nào và sự kiện nào đang có hiệu lực. |
+| `BoHopNhat` | `nap.py` | Ghép bảng Comtrade với bảng mã, World Bank và lịch chính sách theo nước nhập khẩu. |
+| TODO: 6 lớp con của `BuocLamSach` | `lam_sach.py` | TODO: mỗi lớp một dòng. |
+| `BoLamSach` | `lam_sach.py` | Chạy lần lượt các bước làm sạch trên bản sao của bảng. |
+| `BaoCaoLamSach` | `lam_sach.py` | So bảng trước và sau làm sạch, xuất đúng bốn khóa thống kê. |
+| `ThiTruongNhapKhau` | `phan_tich.py` | Giữ số liệu nhập gạo của một nước theo tháng và nguồn cung. |
+| `NhomThiTruong` | `phan_tich.py` | Tính thị phần và phần giữ lại của một nhóm nước. |
+| `CuongDoNhapKhau` | `phan_tich.py` | Tính cường độ nhập khẩu bình quân đầu người và chọn thị trường cường độ cao, thị phần thấp. |
+| `PhanTichThiPhanGao` | `phan_tich.py` | Tổng hợp, phân rã, chia nhóm và trả lời câu hỏi phân tích. |
+| `VeBieuDo` | `bieu_do.py` | Vẽ và lưu các biểu đồ PNG 150 dpi. |
+| `CauHinh` | `cau_hinh.py` | Đọc và kiểm tra `cau_hinh.yaml`. |
+| `DieuPhoi` | `chay.py` | Chạy từng giai đoạn, ghi tệp trung gian và `tom_tat.json`. |
+
+Lớp ngoại lệ (kế thừa `DoAnError`, trong `lop_co_so.py`): `CauHinhError`, `CoMauQuaNhoError`, `NguonDuLieuError` (lớp con: `ThieuKhoaApiError`, `TaiDuLieuError`), TODO.
+
+---
+
+## Quyết định làm sạch dữ liệu
+
+| Khuyết tật gặp phải | Cách xử lý | Lý do chọn cách đó |
+| --- | --- | --- |
+| Phân rã bản ghi (record breakdown): một giao dịch xuất hiện ở nhiều dòng chi tiết | Chỉ giữ dòng tổng hợp `partner2Code=0`, `customsCode=C00`, `motCode=0` | Tránh tính trùng giao dịch |
+| Khối lượng ước tính SUV (`flag=6`), đặc biệt tại Philippines 2021–2023 | TODO | TODO |
+| TODO | TODO | TODO |
+
+---
+
+## Kết quả chính
+
+TODO: điền các con số trả lời câu hỏi, trùng với khóa `"ket_qua"` trong `ket_qua/tom_tat.json`.
+
+| Chỉ tiêu | Giá trị |
+| --- | --- |
+| TODO | TODO |
+
+---
+
+## Môi trường
+
+| Thành phần | Phiên bản |
+| --- | --- |
+| Python | TODO (vd. 3.12.x) |
+| Hệ điều hành đã chạy thử | TODO (vd. Windows 11, macOS 15) |
+| Thư viện | Xem `requirements.txt` (ghim bằng `pip freeze`) |
