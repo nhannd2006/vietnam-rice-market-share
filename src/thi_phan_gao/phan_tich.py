@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from os import stat
 from collections.abc import Mapping, Sequence
 
 import numpy as np
@@ -92,8 +93,6 @@ class ThiTruongNhapKhau:
     def gia_tri_theo_nguon(self):
         return self._bang.groupby(self.COT_NGUON)[self.COT_GIA_TRI].sum().sort_values(ascending=False)
     
-        
-        
 
 
 # ======================================================================
@@ -117,7 +116,129 @@ class CuongDoNhapKhau:
 # Can co (muc 10.2): @staticmethod phan_ra vector hoa bang NumPy
 # ======================================================================
 class PhanTichThiPhanGao:
-    """Tong hop, phan ra, chia nhom, tra loi cau hoi nghien cuu."""
+    # ----- Huyền (V15): thị phần chung và phân rã mức tăng -----
+    @staticmethod
+    def thi_phan_chung(thi_truong, tu, den, bo=()):
+        con_lai = [tm[tu:den] for ma, tm in thi_truong.items() if ma not in bo]
+        tong = sum(tm.tong_nhap for tm in con_lai) # cộng dồn tổng kim ngạch nhập khẩu gạo từ mọi nguồn
+        if tong <= 0:
+            raise DuLieuKhongHopLeError(f"Khong co nhap khau nao trong giai doan {tu} den {den}")
+        return sum(tm.nhap_tu_viet_nam for tm in con_lai)/tong
+
+    @staticmethod
+    def phan_giu_lai(thi_truong, giai_doan, muc_tang_toi_thieu, bo=()):
+        thieu = [ten for ten in ("truoc", "trong", "sau") if ten not in giai_doan]
+        if thieu:
+            raise DuLieuKhongHopLeError(f"phan_giu_lai: thieu giai doan {thieu}")
+        thi_phan = {}
+        for ten in ("truoc", "trong", "sau"):
+            tu, den = giai_doan[ten] # unpacking
+            ty_le = PhanTichThiPhanGao.thi_phan_chung(thi_truong, tu, den, bo=bo)
+            thi_phan[ten] = ty_le * PHAN_TRAM
+        
+        muc_tang = thi_phan["trong"] - thi_phan["truoc"] # thị phần tăng thêm trong lệnh cấm so với trước lệnh cấm
+        con_lai = thi_phan["sau"] - thi_phan["truoc"] # phần chênh lệch còn giữ lại sau lệnh cấm so với trước lệnh cấm
+
+        return{
+            "thi_phan_truoc": thi_phan["truoc"],
+            "thi_phan_trong": thi_phan["trong"],
+            "thi_phan_sau": thi_phan["sau"],
+            "muc_tang_diem": muc_tang,
+            "con_lai_diem": con_lai,
+            "ti_le": con_lai / muc_tang if muc_tang >= muc_tang_toi_thieu else float("nan")
+        }
+
+    @staticmethod
+    def _mang_so(*cac_mang): # * cho phép truyền vào nhiều dãy số cùng lúc
+        mang = [np.asarray(m, dtype=float) for m in cac_mang]
+        if any(m.ndim != 1 or m.shape != mang[0].shape for m in mang):
+            raise DuLieuKhongHopLeError("phan_ra can bon mang mot chieu cung do dai")
+        return mang
+    
+    @staticmethod
+    def _ty_so(tu_so, mau_so):
+        ket_qua = np.zeros_like(tu_so, dtype=float) # tạo sẵn mảng kết quả toàn 0.0
+        hop_le = mau_so > 0
+        ket_qua[hop_le] = tu_so[hop_le] / mau_so[hop_le]
+        return ket_qua
+
+    @staticmethod
+    def phan_ra(vn_truoc, tong_truoc, vn_sau, tong_sau):
+
+        # chuẩn hóa 4 dãy đầu vào thành mảng NumPy 1 chiều kiểu float, đồng thời kiểm tra chúng có cùng độ dài (cùng số lượng nước hay không)
+        vn0, t0, vn1, t1 = PhanTichThiPhanGao._mang_so(vn_truoc, tong_truoc, vn_sau, tong_sau)
+        if t0.sum() <= 0 or t1.sum() <= 0:
+            raise DuLieuKhongHopLeError("phan_ra: tong nhap khau cua mot giai doan khong duong")
+        w0, w1 = t0 / t0.sum(), t1 / t1.sum() # tính tỉ trọng nhập khẩu wi
+        s0, s1 = PhanTichThiPhanGao._ty_so(vn0, t0), PhanTichThiPhanGao._ty_so(vn1, t1) # tính thị phần của VN si tại từng nước
+        d_w, d_s = w1 - w0, s1 - s0 # tính độ biến động của từng nước giữa 2 kỳ
+        phan = {
+            "trong_tung_nuoc": float((w0 * d_s).sum() * PHAN_TRAM),
+            "co_cau": float((d_w * s0).sum() * PHAN_TRAM),
+            "tuong_tac": float((d_w * d_s).sum() * PHAN_TRAM)
+        }
+        return {
+        "thi_phan_truoc": float((w0 * s0).sum() * PHAN_TRAM),
+        "thi_phan_sau": float((w1 * s1).sum() * PHAN_TRAM),
+        "trong_tung_nuoc": phan["trong_tung_nuoc"],
+        "co_cau": phan["co_cau"],
+        "tuong_tac": phan["tuong_tac"],
+        "tong": sum(phan.values())
+        }
+    
+    @staticmethod
+    def _trung_binh_thang(thi_truong, ma_nuoc, khoang):
+        tu, den = khoang
+        cat = [thi_truong[ma][tu:den] for ma in ma_nuoc]
+        vn = np.array([tm.trung_binh_thang_viet_nam for tm in cat]) # mảng NumPy chứa giá trị nhập tb tháng từ VN của từng nước
+        tong = np.array([tm.trung_binh_thang for tm in cat]) # mảng NumPy chứa tổng nhập tb tháng từ mọi nguồn của từng nước
+
+        return np.nan_to_num(vn), np.nan_to_num(tong) # đổi mọi giá trị NAN thành 0.0 để truyền vào hàm phan_ra
+    
+    @staticmethod
+    def phan_ra_muc_tang(thi_truong, truoc, sau):
+        if not thi_truong:
+            raise DuLieuKhongHopLeError("phan_ra_muc_tang: khong co thi truong nao")
+        
+        ma_nuoc = sorted(thi_truong)
+        vn0, t0 = PhanTichThiPhanGao._trung_binh_thang(thi_truong, ma_nuoc, truoc)
+        vn1, t1 = PhanTichThiPhanGao._trung_binh_thang(thi_truong, ma_nuoc, sau)
+        dong_gop = pd.DataFrame({"vn_truoc": vn0 / TRIEU, "vn_sau": vn1 / TRIEU},
+                    index=pd.Index(ma_nuoc, name="ma_iso3")) # gán nhãn index từng dòng là mã nước tương ứng
+        dong_gop["thay_doi"] = dong_gop["vn_sau"] - dong_gop["vn_truoc"]
+        tong_thay_doi = dong_gop["thay_doi"].sum()
+        dong_gop["ti_le_muc_tang"] = dong_gop["thay_doi"] / tong_thay_doi if tong_thay_doi else np.nan
+
+        bang_phan_ra = pd.DataFrame([PhanTichThiPhanGao.phan_ra(vn0, t0, vn1, t1)]) # dataframe có 1 dòng
+        return bang_phan_ra, dong_gop.sort_values("thay_doi", ascending=False)
+    
+    @staticmethod
+    def bang_phan_ra(thi_truong, giai_doan, cac_cap):
+        cac_dong = [] # tạo danh sách rỗng, mỗi phần tử là 1 dataframe 1 dòng ứng với 1 cặp giai đoạn
+        for ten_truoc, ten_sau in cac_cap:
+            thieu = [ten for ten in (ten_truoc, ten_sau) if ten not in giai_doan]
+            if thieu:
+                raise DuLieuKhongHopLeError(f"bang_phan_ra: khong co giai doan {thieu} trong cau hinh")
+            dong, _ = PhanTichThiPhanGao.phan_ra_muc_tang(thi_truong, giai_doan[ten_truoc], giai_doan[ten_sau])
+            cac_dong.append(dong.assign(sang=ten_sau, tu=ten_truoc))
+            # xếp tất cả các bảng 1 dòng trong cac_dong lại thành 1 df lớn; ignore_index=True đánh lại chỉ số dòng 0,1,2,... liền mạch
+            bang=pd.concat(cac_dong, ignore_index=True)
+            return bang[["tu", "sang"] + [cot for cot in bang.columns if cot not in ("tu", "sang")]] 
+
+
+
+
+
+
+
+
+
+
+
+
+    
+        
+        
 
 
 
