@@ -1,4 +1,4 @@
-"""Kiểm thử cho src/thi_phan_gao/nap.py: các nguồn, bộ nguồn, ghép nguồn và phần tải.
+"""Kiểm thử cho src/thi_phan_gao/nap.py: các nguồn, bộ nguồn, ghép nguồn, tải, lịch chính sách.
 
 Dữ liệu mẫu nằm trong tests/du_lieu_mau/ (V05). Phần tải dùng một nguồn giả kế thừa NguonApi:
 tai_tep trả kết quả soạn sẵn nên không gọi mạng. Riêng tai_tep được kiểm bằng cách thay
@@ -32,8 +32,10 @@ from thi_phan_gao.lop_co_so import (
 from thi_phan_gao.nap import (
     BoHopNhat,
     BoNguonDuLieu,
+    LichChinhSach,
     NguonBangMaComtrade,
     NguonComtrade,
+    NguonCsv,
     NguonDanSo,
     NguonQuocGia,
     NguonWorldBank,
@@ -660,3 +662,137 @@ def test_tai_toan_bo_thieu_khoa_nguon_trong_cau_hinh_bao_loi(tmp_path):
 
 def test_tai_du_lieu_error_la_con_cua_nguon_du_lieu_error():
     assert issubclass(TaiDuLieuError, NguonDuLieuError)
+
+
+# ---------------------------------------------------------------- NguonCsv và LichChinhSach (V09)
+
+
+COT_SU_KIEN = {
+    "ma": "ma_su_kien",
+    "bat_dau": "tu_ngay",
+    "ket_thuc": "den_ngay",
+    "nuoc": "quoc_gia_iso3",
+    "ben": "ben",
+}
+GIAI_DOAN_MAU = {
+    "truoc": ["2021-01", "2023-06"],
+    "trong": ["2023-08", "2024-09"],
+    "sau": ["2024-11", "2025-12"],
+}
+CSV_MAU = (
+    "ma_su_kien,tu_ngay,den_ngay,quoc_gia_iso3,ben,loai\n"
+    "E01,2023-07-20,2024-09-27,IND,xuat,XK_CAM\n"
+    "E02,2024-07-06,,PHL,nhap,NK_THUE_GIAM\n"
+    "E03,2025-09-01,2025-12-31,PHL,nhap,NK_NGUNG\n"
+)
+
+
+def tao_lich(tmp_path, noi_dung=CSV_MAU, giai_doan=None):
+    """Ghi CSV mau vao thu muc tam roi dung lich nhu trong chuong trinh."""
+    tep = tmp_path / "moc_su_kien.csv"
+    tep.write_text(noi_dung, encoding="utf-8")
+    bang = NguonCsv(tep, list(COT_SU_KIEN.values()), ["tu_ngay", "den_ngay"]).nap()
+    return LichChinhSach.tu_bang(bang, giai_doan or GIAI_DOAN_MAU, COT_SU_KIEN)
+
+
+def test_nguon_csv_doc_ngay(tmp_path):
+    tep = tmp_path / "moc_su_kien.csv"
+    tep.write_text(CSV_MAU, encoding="utf-8")
+    bang = NguonCsv(tep, list(COT_SU_KIEN.values()), ["tu_ngay", "den_ngay"]).nap()
+    assert len(bang) == 3
+    assert bang.loc[0, "tu_ngay"] == pd.Timestamp("2023-07-20")
+    assert pd.isna(bang.loc[1, "den_ngay"])
+
+
+def test_nguon_csv_thieu_cot(tmp_path):
+    tep = tmp_path / "moc_su_kien.csv"
+    tep.write_text("ma_su_kien,tu_ngay\nE01,2023-07-20\n", encoding="utf-8")
+    with pytest.raises(NguonDuLieuError, match="thiếu cột"):
+        NguonCsv(tep, list(COT_SU_KIEN.values()), ["tu_ngay", "den_ngay"]).nap()
+
+
+def test_nguon_csv_ngay_sai_dinh_dang(tmp_path):
+    noi_dung = CSV_MAU.replace("2023-07-20", "20/07/2023")
+    with pytest.raises(NguonDuLieuError, match="tu_ngay, dòng 2"):
+        tao_lich(tmp_path, noi_dung)
+
+
+def test_nguon_csv_khong_co_tep(tmp_path):
+    with pytest.raises(NguonDuLieuError, match="Không tìm thấy"):
+        NguonCsv(tmp_path / "khong_co.csv", ["ma_su_kien"], []).nap()
+
+
+def test_lich_chinh_sach_giai_doan_theo_thang(tmp_path):
+    lich = tao_lich(tmp_path)
+    assert lich["2022-05"] == "truoc"
+    assert lich[202403] == "trong"
+    assert lich["202512"] == "sau"
+
+
+def test_lich_chinh_sach_thang_chuyen_tiep(tmp_path):
+    lich = tao_lich(tmp_path)
+    assert lich["2023-07"] == "chuyen_tiep"
+    assert lich["2024-10"] == "chuyen_tiep"
+    assert "2023-07" not in lich
+    assert "2023-08" in lich
+
+
+def test_lich_chinh_sach_su_kien_tu_giua_thang(tmp_path):
+    lich = tao_lich(tmp_path)
+    assert lich.su_kien_hieu_luc("2023-07") == ["E01"]
+    assert lich.su_kien_hieu_luc("2023-06") == []
+    assert lich.su_kien_hieu_luc("2024-09") == ["E01"]
+
+
+def test_lich_chinh_sach_su_kien_khong_ngay_ket_thuc(tmp_path):
+    lich = tao_lich(tmp_path)
+    assert lich.su_kien_hieu_luc("2025-12", "PHL") == ["E02", "E03"]
+
+
+def test_lich_chinh_sach_su_kien_ben_nhap_chi_gan_nuoc_ban_hanh(tmp_path):
+    lich = tao_lich(tmp_path)
+    assert lich.su_kien_hieu_luc("2025-10", "IDN") == []
+    assert lich.su_kien_hieu_luc("2025-10", "PHL") == ["E02", "E03"]
+
+
+def test_lich_chinh_sach_giai_doan_chong_nhau(tmp_path):
+    giai_doan = {"truoc": ["2021-01", "2023-08"], "trong": ["2023-08", "2024-09"]}
+    with pytest.raises(CauHinhError, match="chồng nhau"):
+        tao_lich(tmp_path, giai_doan=giai_doan)
+
+
+def test_lich_chinh_sach_ket_thuc_truoc_bat_dau(tmp_path):
+    noi_dung = CSV_MAU.replace("2023-07-20,2024-09-27", "2024-09-27,2023-07-20")
+    with pytest.raises(NguonDuLieuError, match="trước ngày bắt đầu"):
+        tao_lich(tmp_path, noi_dung)
+
+
+def test_lich_chinh_sach_gan_vao_giu_so_dong(tmp_path):
+    lich = tao_lich(tmp_path)
+    bang = pd.DataFrame(
+        {
+            "period": [202306, 202307, 202403, 202510, 202510],
+            "ma_iso3_nuoc_nhap": ["PHL", "PHL", "MYS", "PHL", None],
+            "primaryValue": [1.0, 2.0, 3.0, 4.0, 5.0],
+        }
+    )
+    ban_goc = bang.copy()
+    ket_qua = lich.gan_vao(bang)
+    assert len(ket_qua) == len(bang)
+    pd.testing.assert_frame_equal(bang, ban_goc)
+    assert ket_qua["giai_doan"].tolist() == ["truoc", "chuyen_tiep", "trong", "sau", "sau"]
+    assert ket_qua["su_kien_hieu_luc"].tolist() == ["", "E01", "E01", "E02;E03", ""]
+
+
+def test_lich_chinh_sach_gan_vao_bang_rong(tmp_path):
+    lich = tao_lich(tmp_path)
+    bang = pd.DataFrame({"period": pd.Series([], dtype=int), "ma_iso3_nuoc_nhap": []})
+    ket_qua = lich.gan_vao(bang)
+    assert ket_qua.empty
+    assert {"giai_doan", "su_kien_hieu_luc"} <= set(ket_qua.columns)
+
+
+def test_lich_chinh_sach_gan_vao_thieu_cot(tmp_path):
+    lich = tao_lich(tmp_path)
+    with pytest.raises(NguonDuLieuError, match="thiếu cột"):
+        lich.gan_vao(pd.DataFrame({"period": [202301]}))
