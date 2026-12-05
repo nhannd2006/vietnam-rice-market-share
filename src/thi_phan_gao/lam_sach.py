@@ -26,12 +26,253 @@ from .lop_co_so import (
 DUONG_DAN_CAU_HINH = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
 nhat_ky = logging.getLogger(__name__)
 
-# ======================================================================
-# KHOI: <TenBuoc1> (lop con BuocLamSach) | Phu trach: <ten> | Viec: <Vxx>
-# Can co (muc 10.2): cai de ap_dung; nho them: from .lop_co_so import BuocLamSach
-# ======================================================================
-# class <TenBuoc1>(BuocLamSach):
-#     """TODO: mot cau mo ta buoc nay."""
+# Một giao dịch là một bộ (chiều, mã hàng, tháng, nước báo cáo, đối tác)
+KHOA_BAO_CAO = ["flowCode", "cmdCode", "period", "reporterCode"]
+KHOA_GIAO_DICH = KHOA_BAO_CAO + ["partnerCode"]
+# Ba cột Comtrade dùng để chia nhỏ một giao dịch: thủ tục hải quan, vận tải, nước gửi hàng
+COT_CHIA = ["customsCode", "motCode", "partner2Code"]
+
+
+class BuocGiuDongTong(BuocLamSach):
+    """Giữ mỗi giao dịch một dòng: dòng gộp của một đối tác cụ thể.
+    Dòng chia nhỏ cộng lại bằng dòng gộp, dòng World bằng tổng các đối tác, nên giữ chúng thì giá
+    trị bị tính nhiều lần. Bước này đối chiếu các tổng rồi bỏ hai loại dòng đó; chạy trước
+    BuocChuanHoaDanhMuc và BuocGhepNguonPhu.
+    """
+
+    def __init__(
+        self,
+        ma_thu_tuc_tong: str,
+        ma_van_tai_tong: int,
+        ma_nuoc_gui_tong: int,
+        ma_doi_tac_world: int,
+        sai_so: float,
+    ) -> None:
+        """Tạo bước giữ dòng gộp.
+        Tham số:
+            ma_thu_tuc_tong: mã thủ tục hải quan của dòng gộp (cột customsCode).
+            ma_van_tai_tong: mã phương thức vận tải của dòng gộp (cột motCode).
+            ma_nuoc_gui_tong: mã nước gửi hàng của dòng gộp (cột partner2Code).
+            ma_doi_tac_world: mã đối tác World (cột partnerCode).
+            sai_so: sai lệch tương đối tối đa khi đối chiếu tổng (0.01 là 1%).
+        """
+        self.ma_thu_tuc_tong = ma_thu_tuc_tong
+        self.ma_van_tai_tong = ma_van_tai_tong
+        self.ma_nuoc_gui_tong = ma_nuoc_gui_tong
+        self.ma_doi_tac_world = ma_doi_tac_world
+        self.sai_so = sai_so
+        self._doi_chieu: dict[str, int] = {}
+
+    @property
+    def ten(self) -> str:
+        """Tên của bước, dùng khi ghi nhật ký."""
+        return "giu_dong_tong"
+
+    @classmethod
+    def tu_cau_hinh(cls, cau_hinh: CauHinh) -> BuocGiuDongTong:
+        """Dựng bước từ mục du_lieu và nguong của cau_hinh.yaml.
+        Tham số:
+            cau_hinh: đối tượng CauHinh.
+        Trả về:
+            Đối tượng BuocGiuDongTong.
+        Ngoại lệ:
+            CauHinhError: khi cau_hinh.yaml thiếu khóa cần dùng.
+        """
+        try:
+            du_lieu = cau_hinh["du_lieu"]
+            return cls(
+                du_lieu["ma_thu_tuc_tong"],
+                du_lieu["ma_van_tai_tong"],
+                du_lieu["ma_nuoc_gui_tong"],
+                du_lieu["ma_doi_tac_world"],
+                cau_hinh["nguong"]["sai_so_tong_doi_tac"],
+            )
+        except KeyError as loi:
+            raise CauHinhError(f"cau_hinh.yaml thiếu khóa {loi}")
+
+    @property
+    def doi_chieu(self) -> dict[str, int]:
+        """Số dòng đã bỏ và kết quả đối chiếu của lần chạy ap_dung gần nhất.
+        Trả về:
+            Bản sao từ điển số đếm; rỗng nếu chưa chạy.
+        """
+        return dict(self._doi_chieu)
+
+    def __repr__(self) -> str:
+        """Tên lớp và các tham số đang dùng, dùng khi ghi nhật ký."""
+        return (
+            f"{type(self).__name__}({self.ma_thu_tuc_tong!r}, {self.ma_van_tai_tong!r}, "
+            f"{self.ma_nuoc_gui_tong!r}, {self.ma_doi_tac_world!r}, {self.sai_so!r})"
+        )
+
+    def la_dong_gop(self, bang: pd.DataFrame) -> pd.Series:
+        """Đánh dấu dòng gộp: cả ba cột COT_CHIA đều mang mã "tổng".
+        Tham số:
+            bang: bảng có ba cột COT_CHIA.
+        Trả về:
+            Series True ở dòng gộp, False ở dòng chia nhỏ.
+        """
+        return (
+            (bang["customsCode"] == self.ma_thu_tuc_tong)
+            & (bang["motCode"] == self.ma_van_tai_tong)
+            & (bang["partner2Code"] == self.ma_nuoc_gui_tong)
+        )
+
+    def so_sanh_chia_nho(self, bang: pd.DataFrame, la_gop: pd.Series) -> pd.DataFrame:
+        """Đặt tổng các dòng chia nhỏ cạnh dòng gộp của cùng giao dịch, theo từng cách chia.
+        Cách chia là các cột COT_CHIA khác mã "tổng" (một, hai hoặc cả ba cột); mỗi cách chia
+        cộng lại phải bằng dòng gộp.
+        Tham số:
+            bang: bảng đầu vào của bước.
+            la_gop: kết quả của la_dong_gop.
+        Trả về:
+            Mỗi (giao dịch, cách chia) một dòng: primaryValue là tổng các dòng chia nhỏ,
+            gia_tri_gop là giá trị dòng gộp, _merge là "left_only" khi không có dòng gộp.
+        """
+        chia_nho = bang.loc[~la_gop, KHOA_GIAO_DICH + COT_CHIA + ["primaryValue"]]
+        # Dòng được chia theo cột nào thì cột ấy khác mã "tổng"
+        chia_nho = chia_nho.assign(
+            chia_thu_tuc=chia_nho["customsCode"] != self.ma_thu_tuc_tong,
+            chia_van_tai=chia_nho["motCode"] != self.ma_van_tai_tong,
+            chia_nuoc_gui=chia_nho["partner2Code"] != self.ma_nuoc_gui_tong,
+        )
+        cach_chia = ["chia_thu_tuc", "chia_van_tai", "chia_nuoc_gui"]
+        # dropna=False: dòng có ô khóa trống vẫn được đối chiếu, không rơi khỏi mọi nhóm
+        nhom = chia_nho.groupby(KHOA_GIAO_DICH + cach_chia, as_index=False, dropna=False)
+        tong = nhom["primaryValue"].sum()
+        gop = bang.loc[la_gop, KHOA_GIAO_DICH + ["primaryValue"]]
+        gop = gop.rename(columns={"primaryValue": "gia_tri_gop"})
+        # Dòng chia nhỏ nằm bên trái vì đó là dòng sắp bị bỏ: bộ không khớp dòng gộp thì phải đếm
+        return tong.merge(gop, how="left", on=KHOA_GIAO_DICH, indicator=True)
+
+    def so_sanh_world(self, gop: pd.DataFrame) -> pd.DataFrame:
+        """Đặt mỗi dòng World cạnh tổng các đối tác cụ thể của cùng chiều, mã hàng, tháng, nước.
+        Tham số:
+            gop: các dòng gộp của bảng đầu vào.
+        Trả về:
+            Mỗi dòng World một dòng: gia_tri_world là giá trị dòng World, primaryValue là tổng
+            các đối tác, _merge là "left_only" khi không có đối tác cụ thể nào.
+        """
+        la_world = gop["partnerCode"] == self.ma_doi_tac_world
+        world = gop.loc[la_world, KHOA_BAO_CAO + ["primaryValue"]]
+        world = world.rename(columns={"primaryValue": "gia_tri_world"})
+        nhom = gop[~la_world].groupby(KHOA_BAO_CAO, as_index=False, dropna=False)
+        tong = nhom["primaryValue"].sum()
+        # Dòng World nằm bên trái vì đó là dòng sắp bị bỏ: World không khớp đối tác thì phải đếm
+        return world.merge(tong, how="left", on=KHOA_BAO_CAO, indicator=True)
+
+    def tim_lech(self, so_sanh: pd.DataFrame, cot_tong: str) -> pd.DataFrame:
+        """Lấy các bộ có tổng các phần (cột primaryValue) lệch dòng tổng quá sai số.
+        Tham số:
+            so_sanh: bảng do so_sanh_chia_nho hoặc so_sanh_world trả về.
+            cot_tong: tên cột giá trị của dòng tổng.
+        Trả về:
+            Các dòng lệch của so_sanh.
+        """
+        lech = abs(so_sanh["primaryValue"] - so_sanh[cot_tong])
+        return so_sanh[lech > self.sai_so * abs(so_sanh[cot_tong])]
+
+    def doi_chieu_tong(self, bang: pd.DataFrame, la_gop: pd.Series) -> dict[str, int]:
+        """Đối chiếu hai mức tổng và ghi kết quả vào nhật ký.
+        Bộ lệch chỉ được ghi lại, không bị bỏ, vì dòng gộp là số chính thức của nước báo cáo.
+        Tham số:
+            bang: bảng đầu vào của bước.
+            la_gop: kết quả của la_dong_gop.
+        Trả về:
+            Từ điển số bộ được so, số bộ lệch và số bộ không có dòng thay thế ở mỗi mức.
+        """
+        so_sanh_chia = self.so_sanh_chia_nho(bang, la_gop)
+        thieu_gop = so_sanh_chia["_merge"] == "left_only"
+        lech_chia = self.tim_lech(so_sanh_chia[~thieu_gop], "gia_tri_gop")
+        so_sanh_world = self.so_sanh_world(bang[la_gop])
+        thieu_doi_tac = so_sanh_world["_merge"] == "left_only"
+        lech_world = self.tim_lech(so_sanh_world[~thieu_doi_tac], "gia_tri_world")
+        nhat_ky.info(
+            "%s: lệch quá sai số %s ở %d/%d bộ chia nhỏ và %d/%d bộ World",
+            self.ten,
+            self.sai_so,
+            len(lech_chia),
+            len(so_sanh_chia),
+            len(lech_world),
+            len(so_sanh_world),
+        )
+        if thieu_gop.any():
+            # Giao dịch không có dòng gộp sẽ mất khi bỏ dòng chia nhỏ
+            nhat_ky.warning("%s: %d bộ chia nhỏ không có dòng gộp", self.ten, thieu_gop.sum())
+        if thieu_doi_tac.any():
+            # Nước báo cáo chỉ khai dòng World sẽ mất giá trị của tháng đó khi bỏ dòng World
+            nhat_ky.warning(
+                "%s: %d bộ World không có dòng đối tác cụ thể", self.ten, thieu_doi_tac.sum()
+            )
+        if len(lech_chia):
+            nhat_ky.warning(
+                "%s: bộ chia nhỏ lệch dòng gộp, ví dụ %s",
+                self.ten,
+                lech_chia[KHOA_GIAO_DICH].head().values.tolist(),
+            )
+        if len(lech_world):
+            nhat_ky.warning(
+                "%s: bộ có tổng đối tác lệch dòng World, ví dụ %s",
+                self.ten,
+                lech_world[KHOA_BAO_CAO].head().values.tolist(),
+            )
+        return {
+            "bo_chia_nho": len(so_sanh_chia),
+            "bo_chia_nho_lech": len(lech_chia),
+            "bo_thieu_dong_gop": int(thieu_gop.sum()),
+            "bo_world": len(so_sanh_world),
+            "bo_world_lech": len(lech_world),
+            "bo_world_thieu_doi_tac": int(thieu_doi_tac.sum()),
+        }
+
+    def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
+        """Đối chiếu rồi bỏ dòng chia nhỏ và dòng World, giữ dòng gộp của các đối tác cụ thể.
+        Tham số:
+            bang: bảng do nap_du_lieu trả về; không bị sửa.
+        Trả về:
+            Bảng mới, mỗi giao dịch một dòng, chỉ số đánh lại từ 0; số dòng đã bỏ ghi vào khóa
+            ban_ghi_trung.
+        Ngoại lệ:
+            BangRongError: khi bảng rỗng hoặc không còn dòng nào sau khi lọc.
+            ThieuCotError: khi thiếu cột cần dùng.
+            CotToanThieuError: khi một cột nhận diện giao dịch không có giá trị nào.
+            KhoaTrungError: khi có hai dòng gộp cùng một giao dịch.
+        """
+        self.kiem_tra_cot(
+            bang,
+            KHOA_GIAO_DICH + COT_CHIA + ["primaryValue"],
+            cot_can_gia_tri=KHOA_GIAO_DICH + COT_CHIA,
+        )
+        la_gop = self.la_dong_gop(bang)
+        la_world = bang["partnerCode"] == self.ma_doi_tac_world
+        so_trung = int(bang[la_gop].duplicated(KHOA_GIAO_DICH).sum())
+        if so_trung:
+            raise KhoaTrungError(
+                f"Bước {self.ten}: {so_trung} dòng gộp trùng khóa {KHOA_GIAO_DICH}"
+            )
+        ket_qua = bang[la_gop & ~la_world].reset_index(drop=True)
+        if len(ket_qua) == 0:
+            # Thường do cột mã bị đọc sai kiểu, ví dụ motCode là chuỗi "0" thay vì số 0
+            raise BangRongError(
+                f"Bước {self.ten}: không còn dòng gộp nào của một đối tác cụ thể; kiểm tra mã "
+                f"tổng trong mục du_lieu của cau_hinh.yaml và kiểu của các cột {COT_CHIA}"
+            )
+        nhat_ky.info(
+            "%s: vào %d dòng, bỏ %d dòng chia nhỏ và %d dòng World, còn %d dòng",
+            self.ten,
+            len(bang),
+            (~la_gop).sum(),
+            (la_gop & la_world).sum(),
+            len(ket_qua),
+        )
+        self._doi_chieu = {
+            "dong_vao": len(bang),
+            "dong_chia_nho": int((~la_gop).sum()),
+            "dong_world": int((la_gop & la_world).sum()),
+            "dong_ra": len(ket_qua),
+        }
+        self._doi_chieu.update(self.doi_chieu_tong(bang, la_gop))
+        return self.ghi_thong_ke(ket_qua, ban_ghi_trung=len(bang) - len(ket_qua))
 
 
 # ======================================================================
