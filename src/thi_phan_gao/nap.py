@@ -6,6 +6,7 @@ import hashlib
 import logging
 import time
 from abc import abstractmethod
+from itertools import pairwise
 from pathlib import Path
 
 import numpy as np
@@ -560,11 +561,288 @@ class BoNguonDuLieu:
 
 
 class NguonCsv(NguonDuLieu):
-    """Đọc bảng sự kiện CSV."""
+    """Đọc bảng sự kiện chính sách (CSV), kiểm tra đủ cột và đổi các cột ngày sang kiểu ngày."""
+
+    def __init__(
+        self,
+        tep: Path,
+        cot_bat_buoc: list[str],
+        cot_ngay: list[str],
+        dinh_dang_ngay: str = "%Y-%m-%d",
+    ) -> None:
+        """Tạo nguồn CSV.
+        Tham số:
+            tep: đường dẫn tệp CSV, thường là data/external/moc_su_kien.csv.
+            cot_bat_buoc: các cột phải có trong tệp.
+            cot_ngay: các cột ngày; ô trống được hiểu là không có ngày (NaT).
+            dinh_dang_ngay: định dạng ngày trong tệp, ví dụ "%Y-%m-%d".
+        """
+        super().__init__()
+        self.tep = tep
+        self.cot_bat_buoc = list(dict.fromkeys([*cot_bat_buoc, *cot_ngay]))
+        self.cot_ngay = list(cot_ngay)
+        self.dinh_dang_ngay = dinh_dang_ngay
+
+    def nap(self) -> pd.DataFrame:
+        """Đọc tệp CSV; chỉ đọc, không ghi tệp.
+        Trả về:
+            DataFrame giữ mọi cột của tệp; các cột ngày có kiểu datetime, ô trống là NaT.
+        Ngoại lệ:
+            NguonDuLieuError: khi không có tệp, tệp rỗng, thiếu cột hoặc có ngày sai định dạng
+                (thông báo nêu tên tệp, cột và số dòng).
+        """
+        if not self.tep.is_file():
+            raise NguonDuLieuError(f"Không tìm thấy tệp {self.tep}")
+        try:
+            bang = pd.read_csv(self.tep, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+        except (pd.errors.EmptyDataError, pd.errors.ParserError, UnicodeDecodeError) as loi:
+            raise NguonDuLieuError(f"Tệp {self.tep} không đọc được: {loi}") from loi
+        thieu = [cot for cot in self.cot_bat_buoc if cot not in bang.columns]
+        if thieu:
+            raise NguonDuLieuError(f"Tệp {self.tep} thiếu cột {thieu}")
+        for cot in self.cot_ngay:
+            chuoi = bang[cot].str.strip()
+            ngay = pd.to_datetime(chuoi, format=self.dinh_dang_ngay, errors="coerce")
+            sai = ngay.isna() & (chuoi != "")
+            if sai.any():
+                vi_tri = int(sai.to_numpy().argmax())
+                raise NguonDuLieuError(
+                    f"Tệp {self.tep}, cột {cot}, dòng {vi_tri + 2}: ngày {chuoi.iloc[vi_tri]!r} "
+                    f"không đúng định dạng {self.dinh_dang_ngay}"
+                )
+            bang[cot] = ngay
+        nhat_ky.info("Bảng sự kiện %s: %d dòng", self.tep.name, len(bang))
+        return bang
+
+    def __repr__(self) -> str:
+        """Tên lớp và tên tệp, dùng khi ghi nhật ký."""
+        return f"{type(self).__name__}({self.tep.name})"
 
 
 class LichChinhSach:
-    """Cho biết tháng thuộc giai đoạn nào và sự kiện nào đang có hiệu lực."""
+    """Cho biết tháng thuộc giai đoạn nào và sự kiện nào đang có hiệu lực.
+    Giai đoạn lấy từ mục giai_doan của cấu hình (không suy ra từ bảng sự kiện). Một sự kiện có
+    hiệu lực trong tháng nếu khoảng [ngày bắt đầu, ngày kết thúc] chạm ít nhất một ngày của tháng;
+    sự kiện không có ngày kết thúc được coi là còn hiệu lực đến hết dữ liệu.
+    """
+
+    COT = ("ma", "bat_dau", "ket_thuc", "nuoc", "ben")
+
+    def __init__(
+        self,
+        giai_doan: dict[str, tuple[pd.Period, pd.Period]],
+        su_kien: pd.DataFrame,
+        nhan_chuyen_tiep: str = "chuyen_tiep",
+        ben_nhap: str = "nhap",
+        dau_noi: str = ";",
+    ) -> None:
+        """Tạo lịch từ các giai đoạn và bảng sự kiện đã chuẩn hóa tên cột.
+        Tham số:
+            giai_doan: {tên giai đoạn: (tháng đầu, tháng cuối)}, các khoảng không chồng nhau.
+            su_kien: bảng có các cột ma, bat_dau, ket_thuc, nuoc, ben.
+            nhan_chuyen_tiep: nhãn cho tháng nằm ngoài mọi giai đoạn.
+            ben_nhap: giá trị cột ben của sự kiện phía nhập khẩu; sự kiện này chỉ gắn vào dòng có
+                nước nhập khẩu trùng nuoc.
+            dau_noi: ký tự nối nhiều mã sự kiện trong một ô.
+        Ngoại lệ:
+            CauHinhError: khi hai giai đoạn chồng nhau hoặc tháng đầu sau tháng cuối.
+            NguonDuLieuError: khi bảng sự kiện thiếu cột, trùng mã, thiếu ngày bắt đầu hoặc
+                ngày kết thúc trước ngày bắt đầu.
+        """
+        self.giai_doan = dict(sorted(giai_doan.items(), key=lambda muc: muc[1][0]))
+        khoang = list(self.giai_doan.items())
+        for ten, (dau, cuoi) in khoang:
+            if dau > cuoi:
+                raise CauHinhError(f"Giai đoạn {ten}: tháng đầu {dau} sau tháng cuối {cuoi}")
+        for (ten_a, (_, cuoi_a)), (ten_b, (dau_b, _)) in pairwise(khoang):
+            if dau_b <= cuoi_a:
+                raise CauHinhError(f"Giai đoạn {ten_a} và {ten_b} chồng nhau")
+        thieu = [cot for cot in self.COT if cot not in su_kien.columns]
+        if thieu:
+            raise NguonDuLieuError(f"Bảng sự kiện thiếu cột {thieu}")
+        if su_kien["ma"].duplicated().any():
+            trung = sorted(su_kien.loc[su_kien["ma"].duplicated(), "ma"].unique())
+            raise NguonDuLieuError(f"Bảng sự kiện trùng mã {trung}")
+        if su_kien["bat_dau"].isna().any():
+            ma = su_kien.loc[su_kien["bat_dau"].isna(), "ma"].tolist()
+            raise NguonDuLieuError(f"Sự kiện {ma} thiếu ngày bắt đầu")
+        nguoc = su_kien["ket_thuc"].notna() & (su_kien["ket_thuc"] < su_kien["bat_dau"])
+        if nguoc.any():
+            raise NguonDuLieuError(
+                f"Sự kiện {su_kien.loc[nguoc, 'ma'].tolist()} có ngày kết thúc trước ngày bắt đầu"
+            )
+        self.su_kien = su_kien[list(self.COT)].sort_values(["bat_dau", "ma"]).reset_index(drop=True)
+        self.nhan_chuyen_tiep = nhan_chuyen_tiep
+        self.ben_nhap = ben_nhap
+        self.dau_noi = dau_noi
+
+    @classmethod
+    def tu_bang(
+        cls,
+        bang: pd.DataFrame,
+        giai_doan: dict[str, list[str]],
+        cot: dict[str, str],
+        nhan_chuyen_tiep: str = "chuyen_tiep",
+        ben_nhap: str = "nhap",
+        dau_noi: str = ";",
+    ) -> LichChinhSach:
+        """Dựng lịch từ bảng sự kiện do NguonCsv đọc và các giai đoạn dạng chuỗi "YYYY-MM".
+        Tham số:
+            bang: bảng sự kiện, cột ngày đã là kiểu datetime.
+            giai_doan: {tên: ["YYYY-MM", "YYYY-MM"]}, ví dụ lấy từ mục giai_doan của cấu hình.
+            cot: {tên chuẩn: tên cột trong tệp} cho các khóa ma, bat_dau, ket_thuc, nuoc, ben.
+            nhan_chuyen_tiep: nhãn cho tháng nằm ngoài mọi giai đoạn.
+            ben_nhap: giá trị cột ben của sự kiện phía nhập khẩu.
+            dau_noi: ký tự nối nhiều mã sự kiện trong một ô.
+        Trả về:
+            Đối tượng LichChinhSach.
+        Ngoại lệ:
+            CauHinhError: khi giai đoạn viết sai dạng, chồng nhau, hoặc cot thiếu khóa.
+            NguonDuLieuError: khi bảng sự kiện thiếu cột hoặc sai logic ngày.
+        """
+        try:
+            khoang = {
+                ten: (pd.Period(dau, freq="M"), pd.Period(cuoi, freq="M"))
+                for ten, (dau, cuoi) in giai_doan.items()
+            }
+        except (ValueError, TypeError) as loi:
+            raise CauHinhError(f"Giai đoạn phải có dạng [\"YYYY-MM\", \"YYYY-MM\"]: {loi}") from loi
+        try:
+            doi_ten = {cot[ten]: ten for ten in cls.COT}
+        except KeyError as loi:
+            raise CauHinhError(f"Thiếu tên cột {loi} cho bảng sự kiện") from loi
+        thieu = [ten_tep for ten_tep in doi_ten if ten_tep not in bang.columns]
+        if thieu:
+            raise NguonDuLieuError(f"Bảng sự kiện thiếu cột {thieu}")
+        su_kien = bang[list(doi_ten)].rename(columns=doi_ten)
+        return cls(khoang, su_kien, nhan_chuyen_tiep, ben_nhap, dau_noi)
+
+    @classmethod
+    def tu_cau_hinh(cls, cau_hinh: CauHinh) -> LichChinhSach:
+        """Đọc bảng sự kiện bằng NguonCsv theo mục su_kien rồi dựng lịch theo mục giai_doan.
+        Tham số:
+            cau_hinh: đối tượng CauHinh; dùng các mục "duong_dan", "su_kien" và "giai_doan".
+        Trả về:
+            Đối tượng LichChinhSach.
+        Ngoại lệ:
+            CauHinhError: khi cau_hinh.yaml thiếu khóa hoặc giai đoạn sai.
+            NguonDuLieuError: khi tệp sự kiện thiếu, hỏng hoặc sai logic ngày.
+        """
+        try:
+            muc = cau_hinh["su_kien"]
+            cot = {ten: muc[f"cot_{ten}"] for ten in cls.COT}
+            nguon = NguonCsv(
+                cau_hinh.duong_dan("external") / muc["tep"],
+                list(cot.values()),
+                [cot["bat_dau"], cot["ket_thuc"]],
+                muc["dinh_dang_ngay"],
+            )
+            giai_doan = {ten: cau_hinh["giai_doan"][ten] for ten in muc["giai_doan_chinh"]}
+            tham_so = (muc["nhan_chuyen_tiep"], muc["ben_nhap"], muc["dau_noi"])
+        except KeyError as loi:
+            raise CauHinhError(f"cau_hinh.yaml thiếu khóa {loi}") from loi
+        return cls.tu_bang(nguon.nap(), giai_doan, cot, *tham_so)
+
+    @staticmethod
+    def chuyen_thang(gia_tri: str | int | pd.Period) -> pd.Period:
+        """Đổi một kỳ về tháng: nhận pd.Period, "YYYY-MM", "YYYYMM" hoặc số YYYYMM (cột period).
+        Tham số:
+            gia_tri: kỳ cần đổi.
+        Trả về:
+            pd.Period tần suất tháng.
+        Ngoại lệ:
+            NguonDuLieuError: khi không đọc được kỳ.
+        """
+        if isinstance(gia_tri, pd.Period):
+            return gia_tri.asfreq("M")
+        chuoi = str(gia_tri).strip()
+        if len(chuoi) == 6 and chuoi.isdigit():
+            chuoi = f"{chuoi[:4]}-{chuoi[4:]}"
+        try:
+            return pd.Period(chuoi, freq="M")
+        except (ValueError, TypeError) as loi:
+            raise NguonDuLieuError(f"Kỳ {gia_tri!r} không đọc được thành tháng") from loi
+
+    def __getitem__(self, thang: str | int | pd.Period) -> str:
+        """Tên giai đoạn của một tháng, ví dụ lich["2024-03"] trả về "trong".
+        Tham số:
+            thang: kỳ dạng pd.Period, "YYYY-MM", "YYYYMM" hoặc số YYYYMM.
+        Trả về:
+            Tên giai đoạn, hoặc nhãn chuyển tiếp khi tháng nằm ngoài mọi giai đoạn.
+        Ngoại lệ:
+            NguonDuLieuError: khi không đọc được kỳ.
+        """
+        thang = self.chuyen_thang(thang)
+        for ten, (dau, cuoi) in self.giai_doan.items():
+            if dau <= thang <= cuoi:
+                return ten
+        return self.nhan_chuyen_tiep
+
+    def __contains__(self, thang: object) -> bool:
+        """Tháng có thuộc một giai đoạn (không phải chuyển tiếp) hay không, ví dụ "2023-07" in lich.
+        Tham số:
+            thang: kỳ cần hỏi; kỳ không đọc được thì trả về False.
+        Trả về:
+            True nếu tháng thuộc một giai đoạn.
+        """
+        try:
+            return self[thang] != self.nhan_chuyen_tiep
+        except NguonDuLieuError:
+            return False
+
+    def su_kien_hieu_luc(self, thang: str | int | pd.Period, nuoc_nhap: str = "") -> list[str]:
+        """Mã các sự kiện có hiệu lực ít nhất một ngày trong tháng, theo thứ tự ngày bắt đầu.
+        Tham số:
+            thang: kỳ cần hỏi.
+            nuoc_nhap: mã ISO3 nước nhập khẩu; sự kiện phía nhập khẩu (ben bằng ben_nhap) chỉ được
+                tính khi nuoc của sự kiện trùng nước này.
+        Trả về:
+            Danh sách mã sự kiện, rỗng nếu không có.
+        Ngoại lệ:
+            NguonDuLieuError: khi không đọc được kỳ.
+        """
+        thang = self.chuyen_thang(thang)
+        sk = self.su_kien
+        trong_thang = (sk["bat_dau"] <= thang.end_time) & (
+            sk["ket_thuc"].isna() | (sk["ket_thuc"] >= thang.start_time)
+        )
+        theo_nuoc = sk["ben"] == self.ben_nhap
+        hop_le = trong_thang & (~theo_nuoc | (sk["nuoc"] == nuoc_nhap))
+        return sk.loc[hop_le, "ma"].tolist()
+
+    def gan_vao(
+        self, bang: pd.DataFrame, cot_ky: str = "period", cot_nuoc_nhap: str = "ma_iso3_nuoc_nhap"
+    ) -> pd.DataFrame:
+        """Thêm cột giai_doan và su_kien_hieu_luc vào bản sao của bảng; không sửa bảng truyền vào.
+        Tham số:
+            bang: bảng đã hợp nhất (kết quả BoHopNhat.hop_nhat).
+            cot_ky: cột kỳ dạng YYYYMM.
+            cot_nuoc_nhap: cột mã ISO3 nước nhập khẩu.
+        Trả về:
+            Bảng mới cùng số dòng, thêm hai cột; ô su_kien_hieu_luc là các mã nối bằng dau_noi,
+            chuỗi rỗng nếu không có sự kiện.
+        Ngoại lệ:
+            NguonDuLieuError: khi bảng thiếu cột hoặc có kỳ không đọc được.
+        """
+        thieu = [cot for cot in (cot_ky, cot_nuoc_nhap) if cot not in bang.columns]
+        if thieu:
+            raise NguonDuLieuError(f"Bảng hợp nhất thiếu cột {thieu} để gắn lịch chính sách")
+        ket_qua = bang.copy()
+        ky = ket_qua[cot_ky]
+        ket_qua["giai_doan"] = ky.map({k: self[k] for k in ky.unique()})
+        cap = list(zip(ky, ket_qua[cot_nuoc_nhap].fillna("").astype(str)))
+        theo_cap = {c: self.dau_noi.join(self.su_kien_hieu_luc(*c)) for c in set(cap)}
+        ket_qua["su_kien_hieu_luc"] = [theo_cap[c] for c in cap]
+        nhat_ky.info(
+            "Lịch chính sách: %d dòng, theo giai đoạn %s",
+            len(ket_qua),
+            ket_qua["giai_doan"].value_counts().to_dict(),
+        )
+        return ket_qua
+
+    def __repr__(self) -> str:
+        """Các giai đoạn và số sự kiện, dùng khi ghi nhật ký."""
+        return f"{type(self).__name__}({list(self.giai_doan)}, {len(self.su_kien)} sự kiện)"
 
 
 class BoHopNhat:
@@ -736,10 +1014,10 @@ def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
     Trả về:
         Bảng dữ liệu thô chưa làm sạch: mỗi dòng một bản ghi Comtrade (nhập và xuất, cả dòng gộp
         lẫn dòng chia nhỏ), kèm tên nước, mã ISO3, nhóm thu nhập, vùng và dân số của nước nhập
-        khẩu.
+        khẩu, cùng cột giai_doan và su_kien_hieu_luc do LichChinhSach gắn thêm.
     Ngoại lệ:
         CauHinhError: khi cau_hinh.yaml thiếu hoặc sai.
         NguonDuLieuError: khi thiếu tệp, tệp hỏng hoặc thiếu cột (thông báo nêu tên tệp).
     """
     cau_hinh = CauHinh.tu_tep(DUONG_DAN_CAU_HINH, goc=Path(duong_dan))
-    return BoHopNhat.tu_cau_hinh(cau_hinh).hop_nhat()
+    return LichChinhSach.tu_cau_hinh(cau_hinh).gan_vao(BoHopNhat.tu_cau_hinh(cau_hinh).hop_nhat())
