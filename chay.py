@@ -81,10 +81,21 @@ class DieuPhoi:
         """
         self._nhat_ky.info("Bắt đầu giai đoạn %s", ten)
         if ten == "nap":
+            from thi_phan_gao import nap_du_lieu
             from thi_phan_gao.nap import tai_toan_bo
 
             # Tải dữ liệu thô còn thiếu vào data/raw và data/external (đã có thì không tải lại)
             tai_toan_bo(self._cau_hinh)
+            # nap_du_lieu không được ghi tệp nên bảng hợp nhất được ghi ở đây.
+            bang = nap_du_lieu(Path(__file__).resolve().parent)
+            tep_hop_nhat = self._cau_hinh.duong_dan("hop_nhat")
+            bang.to_csv(tep_hop_nhat, index=False)
+            self._nhat_ky.info(
+                "Đã ghi bảng hợp nhất vào %s: %d dòng, %d cột",
+                tep_hop_nhat,
+                len(bang),
+                len(bang.columns),
+            )
         # TODO: gọi các hàm công khai của gói thi_phan_gao ở đây, ghi tệp trung gian vào data/interim,
         # data/processed và tom_tat.json.
         self._nhat_ky.info("Kết thúc giai đoạn %s", ten)

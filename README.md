@@ -83,6 +83,8 @@ python chay.py --giai-doan nap
 
 Địa chỉ tải, kích thước và SHA-256 từng tệp ghi ở `data/raw/CACH_LAY_DU_LIEU.md`.
 
+Sau khi tải, giai đoạn nạp ghép các nguồn thành một bảng chưa làm sạch và ghi vào `data/interim/gao_hop_nhat.csv`; ý nghĩa các cột ghi ở `tai_lieu/tu_dien_du_lieu.md`.
+
 ---
 
 ## Cấu trúc thư mục
@@ -146,7 +148,7 @@ vietnam-rice-market-share/
 | `BoNguonDuLieu` | `nap.py` | Giữ sáu nguồn API theo tên, tải bù tệp còn thiếu và ghi `CACH_LAY_DU_LIEU.md`. |
 | `NguonCsv` | `nap.py` | Đọc bảng sự kiện CSV. |
 | `LichChinhSach` | `nap.py` | Cho biết tháng thuộc giai đoạn nào và sự kiện nào đang có hiệu lực. |
-| `BoHopNhat` | `nap.py` | Ghép bảng Comtrade với bảng mã, World Bank và lịch chính sách theo nước nhập khẩu. |
+| `BoHopNhat` | `nap.py` | Ghép bảng Comtrade (nhập và xuất) với hai bảng mã nước và World Bank theo nước nhập khẩu. |
 | TODO: 6 lớp con của `BuocLamSach` | `lam_sach.py` | TODO: mỗi lớp một dòng. |
 | `BoLamSach` | `lam_sach.py` | Chạy lần lượt các bước làm sạch trên bản sao của bảng. |
 | `BaoCaoLamSach` | `lam_sach.py` | Tổng hợp bốn số đếm do các bước làm sạch ghi nhận. |
@@ -178,7 +180,8 @@ của từng bước, kể cả khi bước ghép bảng làm thay đổi số d
 | Khuyết tật gặp phải | Cách xử lý | Lý do chọn cách đó |
 | --- | --- | --- |
 | Bảng rỗng, thiếu cột bắt buộc hoặc cột nhận diện giao dịch hay `primaryValue` toàn thiếu | Dừng và báo lỗi cấu trúc tương ứng | Bước sau cần nhận diện giao dịch và có giá trị để xử lý. Các cột như `netWgt` có thể toàn thiếu để bước hiệu chỉnh xử lý tiếp. |
-| Phân rã bản ghi (record breakdown): một giao dịch xuất hiện ở nhiều dòng chi tiết | Chỉ giữ dòng tổng hợp `partner2Code=0`, `customsCode=C00`, `motCode=0` | Tránh tính trùng giao dịch |
+| Bản ghi trùng do dòng chia nhỏ theo thủ tục hải quan, vận tải, nước gửi hàng (542.659 dòng, chỉ ở tệp nhập khẩu 1006) | `BuocGiuDongTong` giữ dòng gộp (`customsCode` = C00, `motCode` = 0, `partner2Code` = 0), bỏ dòng chia nhỏ | Các dòng chia nhỏ cộng lại bằng dòng gộp: 236.445/236.447 bộ khớp trong 1%, không bộ nào thiếu dòng gộp. Giữ cả hai mức thì giá trị gấp 2,40 lần |
+| Bản ghi trùng do dòng đối tác World (`partnerCode` = 0, 18.662 dòng) | Đối chiếu rồi bỏ. Cả bước bỏ 561.321 dòng (`ban_ghi_trung`), còn 277.333 | Dòng World bằng tổng các đối tác: 18.660/18.662 bộ khớp trong 1%, không dòng nào thiếu đối tác. Giữ thì giá trị bị tính hai lần |
 | Khối lượng ước tính SUV (`flag=6`), đặc biệt tại Philippines 2021–2023 | TODO | TODO |
 | TODO | TODO | TODO |
 

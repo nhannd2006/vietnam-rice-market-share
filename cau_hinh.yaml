@@ -7,6 +7,7 @@ duong_dan:
   un_comtrade: data/raw/un_comtrade              # Mỗi mã hàng một thư mục con, mỗi tháng một tệp YYYYMM.json
   world_bank: data/raw/world_bank                # Danh mục quốc gia và dân số, mỗi trang một tệp
   interim: data/interim
+  hop_nhat: data/interim/gao_hop_nhat.csv        # Bảng hợp nhất do giai đoạn nạp ghi; notebook 1.0 và giai đoạn làm sạch đọc tệp này
   processed: data/processed
   ket_qua: ket_qua
   hinh: ket_qua/hinh
@@ -46,6 +47,7 @@ du_lieu:
   ma_thu_tuc_tong: "C00"                         # Dòng gộp: thủ tục hải quan ở mã "tổng"
   ma_van_tai_tong: 0                             # Dòng gộp: phương thức vận tải ở mã "tổng"
   ma_nuoc_gui_tong: 0                            # Dòng gộp: nước gửi hàng ở mã "tổng"
+  ma_doi_tac_world: 0                            # Đối tác World: tổng của mọi đối tác, bỏ sau khi đối chiếu để không tính hai lần
   cot_comtrade: [period, refYear, flowCode, reporterCode, partnerCode, partner2Code,  # Cột bắt buộc trong mỗi tệp Comtrade, cột khác của tệp gốc vẫn được giữ
                  cmdCode, classificationCode, customsCode, motCode, primaryValue, cifvalue,  # refYear là năm của kỳ, dùng để ghép dân số theo năm
                  fobvalue, netWgt, qtyUnitCode, isNetWgtEstimated, legacyEstimationFlag]
