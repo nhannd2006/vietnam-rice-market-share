@@ -47,6 +47,7 @@ du_lieu:
   ma_thu_tuc_tong: "C00"                         # Dòng gộp: thủ tục hải quan ở mã "tổng"
   ma_van_tai_tong: 0                             # Dòng gộp: phương thức vận tải ở mã "tổng"
   ma_nuoc_gui_tong: 0                            # Dòng gộp: nước gửi hàng ở mã "tổng"
+  ma_doi_tac_world: 0                            # Đối tác World: tổng của mọi đối tác, bỏ sau khi đối chiếu để không tính hai lần
   cot_comtrade: [period, refYear, flowCode, reporterCode, partnerCode, partner2Code,  # Cột bắt buộc trong mỗi tệp Comtrade, cột khác của tệp gốc vẫn được giữ
                  cmdCode, classificationCode, customsCode, motCode, primaryValue, cifvalue,  # refYear là năm của kỳ, dùng để ghép dân số theo năm
                  fobvalue, netWgt, qtyUnitCode, isNetWgtEstimated, legacyEstimationFlag]
