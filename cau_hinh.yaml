@@ -76,3 +76,16 @@ nguong:
   ty_le_lech_so_luong: 0.1                       # Gắn cờ nếu khối lượng quy đổi lệch > 10%
   thi_phan_ban_toi_thieu: 0.03                   # Ngưỡng thị phần bán >= 3% để loại nước xuất khẩu chính (WTO)
   ty_so_xuat_nhap_toi_thieu: 1.0                 # Ngưỡng xuất khẩu ròng (xuất/nhập > 1.0) đi kèm điều kiện trên
+
+su_kien:                                         # V09: bảng sự kiện chính sách (V04) và cách gắn vào bảng nạp
+  tep: moc_su_kien.csv                           # Tệp trong data/external (không vào Git)
+  cot_ma: ma_su_kien                             # Tên các cột trong tệp, theo khuôn của V05; tệp đổi tên cột thì sửa ở đây
+  cot_bat_dau: tu_ngay
+  cot_ket_thuc: den_ngay                         # Ô trống = thay đổi còn hiệu lực đến hết dữ liệu
+  cot_nuoc: quoc_gia_iso3                        # Mã ISO3 nước ban hành
+  cot_ben: ben                                   # xuat / nhap / toan_cau
+  ben_nhap: nhap                                 # Sự kiện phía nhập khẩu chỉ gắn vào dòng của chính nước ban hành
+  dinh_dang_ngay: "%Y-%m-%d"
+  giai_doan_chinh: [truoc, trong, sau]           # Các giai đoạn ghi vào cột giai_doan (không chồng nhau); sau_rut_gon, sau_cuoi dùng riêng khi phân tích
+  nhan_chuyen_tiep: chuyen_tiep                  # Nhãn cho tháng ngoài mọi giai đoạn chính (07/2023, 10/2024)
+  dau_noi: ";"                                   # Nối nhiều mã sự kiện trong cột su_kien_hieu_luc
