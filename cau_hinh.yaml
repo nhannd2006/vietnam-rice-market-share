@@ -53,6 +53,8 @@ du_lieu:
                  fobvalue, netWgt, qtyUnitCode, isNetWgtEstimated, legacyEstimationFlag]
   ma_hs_thi_phan: "1006"                         # Mã HS chính (toàn bộ gạo) dùng cho bảng rộng và tính thị phần
   ma_hs_phu_thuoc: "100630"                      # Mã HS phụ (gạo xát/trắng) dùng đo mức phụ thuộc Ấn Độ
+  ma_iso3_an_do: IND                             # Mã ISO3 của Ấn Độ (dùng cho phân tích phụ thuộc)
+  thi_truong_truyen_thong: [IDN, PHL, MYS]       # 3 thị trường truyền thống của gạo Việt Nam
 
 danh_muc:                                        # Chuẩn hóa nguồn cung trong BuocChuanHoaDanhMuc
   nhan_nguon_khac: NGUON_KHAC                    # Nhãn gộp đối tác không phải quốc gia để tổng thị phần đạt 100%
@@ -68,7 +70,7 @@ giai_doan:
 
 nguong:
   ty_le_thang_toi_thieu: 0.8                     # Tối thiểu 80% số tháng báo cáo mỗi giai đoạn
-  nguong_basmati_usd_tan: 730                    # Tách gạo trắng thường (<730) và basmati (Otsu 1979)
+  nguong_basmati_usd_tan: 800                    # Tách gạo trắng thường (<730) và basmati (Otsu 1979)
   nguong_basmati_do_nhay: [700, 800, 950, 1200]  # Mốc kiểm độ nhạy (950 & 1.200 là giá sàn basmati)
   nguong_phu_thuoc: 0.10                         # Phụ thuộc cao nếu nhập gạo trắng Ấn Độ >= 10%
   so_nuoc_toi_thieu: 5                           # Nhóm < 5 nước chỉ gắn cờ, không kết luận
@@ -91,3 +93,23 @@ su_kien:                                         # V09: bảng sự kiện chín
   giai_doan_chinh: [truoc, trong, sau]           # Các giai đoạn ghi vào cột giai_doan (không chồng nhau); sau_rut_gon, sau_cuoi dùng riêng khi phân tích
   nhan_chuyen_tiep: chuyen_tiep                  # Nhãn cho tháng ngoài mọi giai đoạn chính (07/2023, 10/2024)
   dau_noi: ";"                                   # Nối nhiều mã sự kiện trong cột su_kien_hieu_luc
+
+cuong_do:                                        # Tham số Câu hỏi 2: tìm thị trường tiềm năng theo cường độ nhập khẩu
+  nam: 2024                                      # Năm xét cường độ (USD/người), năm gần nhất đủ 12 tháng
+  nhap_khau_toi_thieu_trieu_usd: 100             # Loại các thị trường quá nhỏ (< 100 triệu USD/năm)
+  so_thang_toi_thieu_trong_nam: 11               # Yêu cầu báo cáo ít nhất 11/12 tháng trong năm xét
+  phan_vi_cuong_do_cao: 0.666667                 # Nhóm cường độ cao: top 1/3 trên cùng (phân vị 66,7%)
+  thi_phan_thap_phan_tram: 5.0                   # Dư địa mở rộng: thị phần gạo Việt Nam giai đoạn sau < 5%
+
+do_nhay:                                         # Lưới tham số dùng riêng cho notebook 3.0 kiểm tra độ nhạy
+  ty_le_thang: [0.6, 0.7, 0.8, 0.9, 1.0]         # Thử ngưỡng tỷ lệ tháng báo cáo từ 60% đến 100%
+  thi_phan_ban: [0.01, 0.03, 0.05]               # Thử ngưỡng thị phần bán loại nước xuất khẩu chính (1%, 3%, 5%)
+  nuoc_xuat_chinh_chon_tay: [IND, THA]           # Phương án chọn tay chỉ loại Ấn Độ & Thái Lan (giữ Mỹ, Ý làm bên mua)
+  nguong_basmati_usd_tan: [700, 730, 800, 950, 1200]  # Thử ranh giới giá tách gạo trắng thường và basmati (USD/tấn)
+  nguong_phu_thuoc: [0.05, 0.10, 0.20]           # Thử ngưỡng phụ thuộc gạo trắng Ấn Độ (5%, 10%, 20%)
+  lech_moc_thang: [-1, 0, 1]                     # Dịch mốc đầu/cuối giai đoạn ±1 tháng để kiểm độ nhạy thời gian
+  he_so_tukey: [1.5, 2.0, 3.0]                   # Thử hệ số hàng rào Tukey lọc ngoại lai đơn giá
+  he_so_cif_fob: [1.05, 1.08, 1.12]              # Thử hệ số quy đổi giả định từ giá FOB sang CIF (+5%, +8%, +12%)
+  cuong_do_phan_vi: [0.5, 0.666667, 0.75]        # Thử ngưỡng phân vị cường độ cao (50%, 66,7%, 75%)
+  cuong_do_thi_phan_thap: [3.0, 5.0, 10.0]       # Thử ngưỡng thị phần Việt Nam thấp (<3%, <5%, <10%)
+  cuong_do_nhap_khau: [50, 100, 200]             # Thử ngưỡng quy mô nhập khẩu tối thiểu (50, 100, 200 triệu USD)
