@@ -880,7 +880,7 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
     2. Giá trị nhập khẩu nhân ``he_so_xuat_nam`` (khối lượng/USD khai thật phía nước xuất cùng năm).
     3. Để thiếu (``NaN``) nếu cả hai nguồn trên đều không có; tuyệt đối không ghi đè ``netWgt``.
     """
-    COT_BAT_BUOC = (*KHOA_GHEP, "primaryValue", "netWgt", "isNetWgtEstimated", "he_so_xuat_nam")
+    COT_BAT_BUOC = ("primaryValue", "netWgt", "isNetWgtEstimated", "he_so_xuat_nam")
     KG_MOI_TAN = 1000.0
     SO_DON_GIA_TOI_THIEU = 4
 
