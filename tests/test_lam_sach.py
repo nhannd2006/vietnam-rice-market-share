@@ -8,7 +8,14 @@ import pytest
 
 from thi_phan_gao import lam_sach, nap_du_lieu, thong_ke_lam_sach
 from thi_phan_gao.cau_hinh import CauHinh
-from thi_phan_gao.lam_sach import BaoCaoLamSach, BoLamSach, BuocGiuDongTong
+from thi_phan_gao.lam_sach import (
+    BaoCaoLamSach,
+    BoLamSach,
+    BuocChuanHoaDanhMuc,
+    BuocChuyenKieu,
+    BuocGhepNguonPhu,
+    BuocGiuDongTong,
+)
 from thi_phan_gao.lop_co_so import (
     BangRongError,
     BuocLamSach,
@@ -353,3 +360,107 @@ def test_giu_dong_tong_tren_du_lieu_mau():
     khoa = ["flowCode", "cmdCode", "period", "reporterCode", "partnerCode"]
     assert len(sau) == so_dong_gop and not sau.duplicated(khoa).any()
     assert buoc.doi_chieu["bo_chia_nho_lech"] == 0 and buoc.doi_chieu["bo_world_lech"] == 0
+
+
+def test_chuyen_kieu_chuan_hoa_va_dem_o() -> None:
+    cau_hinh = CauHinh.tu_tep(CAU_HINH_TEP)
+    buoc = BuocChuyenKieu.tu_cau_hinh(cau_hinh)
+    truoc = pd.DataFrame(
+        {
+            "period": [202305, "202307", 202307.0, "202307"],
+            "reporterCode": [36, "036", 36.0, "036"],
+            "partnerCode": ["4", None, "704", "764"],
+            "netWgt": ["100", 0, 50, None],
+            "qty": [110, 20, 0, "sai"],
+            "qtyUnitCode": [8, "8", -1, None],
+            "primaryValue": [100, 200, 300, 400],
+            "isNetWgtEstimated": [False, True, False, False],
+        },
+        index=[11, 22, 33, 44],
+    )
+    ban_sao = truoc.copy(deep=True)
+    bo = BoLamSach([buoc])
+    sau = bo.ap_dung(truoc)
+
+    pd.testing.assert_frame_equal(truoc, ban_sao)
+    assert not truoc.attrs
+    assert sau.index.equals(truoc.index)
+    assert sau["period"].dt.day.eq(1).all()
+    assert sau["thang"].tolist() == [pd.Period(thang) for thang in ["2023-05"] + ["2023-07"] * 3]
+    assert sau["reporterCode"].tolist() == ["036"] * 4
+    assert sau.at[11, "partnerCode"] == "004" and pd.isna(sau.at[22, "partnerCode"])
+    assert pd.isna(sau.at[22, "netWgt"])
+    assert sau.at[33, "netWgt"] == 50 and pd.isna(sau.at[33, "qtyUnitCode"])
+    assert pd.isna(sau.at[44, "qty"])
+    assert not sau.at[11, "co_lech_so_luong"]
+    assert sau.loc[[22, 33, 44], "co_lech_so_luong"].isna().all()
+    pd.testing.assert_series_equal(sau["primaryValue"], truoc["primaryValue"])
+    pd.testing.assert_series_equal(sau["isNetWgtEstimated"], truoc["isNetWgtEstimated"])
+    # 4 kỳ, 2 mã nước báo cáo, 1 mã đối tác, 1 kg dạng chuỗi, 1 qty sai và 1 mã đơn vị dạng chuỗi.
+    assert thong_ke_lam_sach(truoc, sau) == {
+        "gia_tri_thieu": 2,  # Một netWgt bằng 0 và một qtyUnitCode bằng -1.
+        "ban_ghi_trung": 0,
+        "kieu_sai": 10,
+        "danh_muc_chuan_hoa": 0,
+    }
+    chay_lai = bo.ap_dung(sau)
+    pd.testing.assert_frame_equal(chay_lai, sau)
+    assert thong_ke_lam_sach(sau, chay_lai) == dict.fromkeys(BaoCaoLamSach.KHOA, 0)
+
+
+def test_chuyen_kieu_chi_so_sanh_luong_co_don_vi_kg() -> None:
+    buoc = BuocChuyenKieu.tu_cau_hinh(CauHinh.tu_tep(CAU_HINH_TEP))
+    bang = pd.DataFrame(
+        {
+            "period": "202305",
+            "reporterCode": 36,
+            "partnerCode": 704,
+            "netWgt": [100, 100, 100, 100, 100, -10, float("inf")],
+            "qty": [90, 110, 111, 1, 0, 120, 120],
+            "qtyUnitCode": [8, 8, 8, 7, 8, 8, 8],
+        }
+    )
+    sau = buoc.ap_dung(bang)
+    mong_doi = pd.Series(
+        [False, False, True, pd.NA, pd.NA, pd.NA, pd.NA],
+        dtype="boolean",
+        name="co_lech_so_luong",
+    )
+    pd.testing.assert_series_equal(sau["co_lech_so_luong"], mong_doi)
+    assert sau["qtyUnitCode"].iloc[3] == 7
+    assert sau["netWgt"].iloc[5:].isna().all()
+
+
+@pytest.mark.parametrize(("cot", "gia_tri"), [("period", "202313"), ("partnerCode", "70A")])
+def test_chuyen_kieu_bao_loi_khoa_sai_dinh_dang(cot: str, gia_tri: str) -> None:
+    buoc = BuocChuyenKieu.tu_cau_hinh(CauHinh.tu_tep(CAU_HINH_TEP))
+    bang = pd.DataFrame([dong_nhap(704, 100)]).assign(netWgt=100, qty=100, qtyUnitCode=8)
+    with pytest.raises(DuLieuKhongHopLeError, match=cot):
+        buoc.ap_dung(bang.assign(**{cot: gia_tri}))
+
+
+def test_chuyen_kieu_noi_v10_va_v12_tren_du_lieu_mau() -> None:
+    cau_hinh = CauHinh.tu_tep(CAU_HINH_TEP)
+    buoc_v10 = BuocGiuDongTong.tu_cau_hinh(cau_hinh)
+    buoc_v11 = BuocChuyenKieu.tu_cau_hinh(cau_hinh)
+    truoc = nap_du_lieu(MAU)
+    sau_v10 = buoc_v10.ap_dung(truoc)
+    sau_v11 = BoLamSach.tu_cau_hinh(cau_hinh, [buoc_v10, buoc_v11]).ap_dung(truoc)
+    so_dem = thong_ke_lam_sach(truoc, sau_v11)
+
+    assert len(sau_v11) == len(sau_v10)
+    assert so_dem["ban_ghi_trung"] == len(truoc) - len(sau_v10)
+    assert so_dem["kieu_sai"] == 3 * len(sau_v10)
+    assert so_dem["gia_tri_thieu"] == int(
+        sau_v10["netWgt"].eq(0).sum() + sau_v10["qtyUnitCode"].eq(-1).sum()
+    )
+    assert sau_v11["period"].dt.day.eq(1).all()
+    pd.testing.assert_series_equal(sau_v11["ma_iso3_nuoc_nhap"], sau_v10["ma_iso3_nuoc_nhap"])
+    pd.testing.assert_series_equal(sau_v11["ma_iso3_nuoc_ban"], sau_v10["ma_iso3_nuoc_ban"])
+    pd.testing.assert_series_equal(sau_v11["giai_doan"], sau_v10["giai_doan"])
+
+    danh_muc = BuocChuanHoaDanhMuc.tu_cau_hinh(cau_hinh).ap_dung(sau_v11)
+    bang_rong = BuocGhepNguonPhu.tu_cau_hinh(cau_hinh).ap_dung(danh_muc)
+    nhap_hs_chinh = sau_v11["flowCode"].eq("M") & sau_v11["cmdCode"].eq("1006")
+    assert len(bang_rong) == int(nhap_hs_chinh.sum())
+    assert {"period", "thang", "co_lech_so_luong"} <= set(bang_rong.columns)
