@@ -91,3 +91,15 @@ su_kien:                                         # V09: bảng sự kiện chín
   giai_doan_chinh: [truoc, trong, sau]           # Các giai đoạn ghi vào cột giai_doan (không chồng nhau); sau_rut_gon, sau_cuoi dùng riêng khi phân tích
   nhan_chuyen_tiep: chuyen_tiep                  # Nhãn cho tháng ngoài mọi giai đoạn chính (07/2023, 10/2024)
   dau_noi: ";"                                   # Nối nhiều mã sự kiện trong cột su_kien_hieu_luc
+
+luoi_thang:                                      # V14: BuocLapLuoiThang – lưới tháng, độ phủ báo cáo, chọn nước vào mẫu (mục 6.1)
+  giai_doan_xet: [truoc, trong, sau]             # Nước phải đạt nguong.ty_le_thang_toi_thieu ở CẢ các giai đoạn này; mỗi giai đoạn một cột ty_le_thang_
+  nhan_trang_thai:                               # Giá trị của cột trang_thai_bao_cao (theo nước nhập)
+    vao_mau: vao_mau                             # Đủ tháng ở mọi giai đoạn xét và không phải nước xuất khẩu chính
+    thieu_thang: thieu_thang                     # Dưới ngưỡng tháng ở ít nhất một giai đoạn xét
+    xuat_khau_chinh: xuat_khau_chinh             # Xuất khẩu ròng và thị phần bán >= ngưỡng; xét trước thieu_thang
+
+do_nhay:                                         # Các mốc kiểm độ nhạy (notebook 4.0); mỗi người thêm dòng của bước mình
+  ty_le_thang: [0.6, 0.7, 0.8, 0.9, 1.0]         # V14: ngưỡng tỷ lệ tháng báo cáo (chính: nguong.ty_le_thang_toi_thieu)
+  thi_phan_ban: [0.01, 0.03, 0.05]               # V14: ngưỡng thị phần bán của nước xuất khẩu chính (chính: 0.03)
+  nuoc_xuat_chinh_chon_tay: [IND, THA]           # V14: cách loại thay thế, chỉ bỏ Ấn Độ và Thái Lan thay cho quy tắc
