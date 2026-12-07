@@ -3,12 +3,21 @@
 Dữ liệu dựng ngay trong tệp (vài dòng, đáp số tính tay), không cần thư mục data/.
 """
 
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
 import pytest
 
-from thi_phan_gao.lop_co_so import DuLieuKhongHopLeError, ThieuCotError
-from thi_phan_gao.phan_tich import PhanTichThiPhanGao, ThiTruongNhapKhau
+from thi_phan_gao.cau_hinh import CauHinh
+from thi_phan_gao.lop_co_so import (
+    BangRongError,
+    CauHinhError,
+    CotToanThieuError,
+    DuLieuKhongHopLeError,
+    ThieuCotError,
+)
+from thi_phan_gao.phan_tich import CuongDoNhapKhau, PhanTichThiPhanGao, ThiTruongNhapKhau
 
 
 def dong_nhap(
@@ -220,3 +229,230 @@ def test_bang_phan_ra_ngoai_le(thi_truong_mau):
         PhanTichThiPhanGao.bang_phan_ra(
             thi_truong_mau, {"truoc": ("2023-01", "2023-06")}, [("truoc", "sau")]
         )
+
+
+# ---------------------------------------------------------------- CuongDoNhapKhau
+
+THAM_SO_CUONG_DO = {
+    "nam": 2024,
+    "nhap_khau_toi_thieu_trieu_usd": 1,
+    "so_thang_toi_thieu_trong_nam": 3,
+    "phan_vi_cuong_do_cao": 0.5,
+    "thi_phan_thap_phan_tram": 5.0,
+    "diem_trung_chuyen": ["AAA"],
+    "ranh_gioi_phan_khuc_gia_usd_tan": [700, 1000],
+}
+GIAI_DOAN_CUONG_DO = {"truoc": ["2021-01", "2021-12"], "sau": ["2024-01", "2024-12"]}
+
+
+def dong_cuong_do(nuoc, nguon, thang, gia_tri, don_gia=600.0, dan_so=1e6, xuat_chinh=False):
+    """Một dòng bảng sạch; khối lượng suy từ đơn giá để tính tay được."""
+    return {
+        "period": pd.Timestamp(f"{thang}-01"),
+        "ma_iso3_nuoc_nhap": nuoc,
+        "ten_nuoc_nhap": f"Nước {nuoc}",
+        "nhom_thu_nhap": "Upper middle income" if nuoc == "CCC" else "High income",
+        "dan_so": dan_so,
+        "nguon_cung": nguon,
+        "primaryValue": gia_tri,
+        "kl_dung": gia_tri / don_gia * 1000,
+        "don_gia_hop_le": True,
+        "la_nuoc_xuat_khau_chinh": xuat_chinh,
+    }
+
+
+def tao_bang_cuong_do():
+    """Năm 2024: AAA 12 USD mỗi người, CCC 6, BBB 3; các nước còn lại không đủ điều kiện.
+
+    AAA mua 2,5% từ Việt Nam (2021: 50%), CCC mua 25%. DDD chỉ có hai tháng, EEE là nước xuất khẩu
+    chính, PHL là thị trường truyền thống, FFF thiếu dân số, GGG nhập dưới 1 triệu USD.
+    """
+    dong = []
+    for thang in ("2024-01", "2024-02", "2024-03"):
+        dong += [
+            dong_cuong_do("AAA", "THA", thang, 3.9e6),
+            dong_cuong_do("AAA", "VNM", thang, 0.1e6),
+            dong_cuong_do("BBB", "THA", thang, 2e6, don_gia=1000.0, dan_so=2e6),
+            dong_cuong_do("CCC", "THA", thang, 1.5e6, don_gia=700.0),
+            dong_cuong_do("CCC", "VNM", thang, 0.5e6, don_gia=700.0),
+            dong_cuong_do("EEE", "THA", thang, 9e6, xuat_chinh=True),
+            dong_cuong_do("PHL", "VNM", thang, 9e6),
+            dong_cuong_do("FFF", "THA", thang, 2e6, dan_so=np.nan),
+            dong_cuong_do("GGG", "THA", thang, 0.1e6),
+        ]
+    dong += [dong_cuong_do("DDD", "THA", thang, 9e6) for thang in ("2024-01", "2024-02")]
+    dong += [
+        dong_cuong_do("AAA", "THA", "2021-01", 1e6),
+        dong_cuong_do("AAA", "VNM", "2021-01", 1e6),
+    ]
+    # Dòng trống của tháng không báo cáo, như BuocLapLuoiThang thêm vào
+    trong = dong_cuong_do("AAA", "THA", "2024-04", 1.0)
+    trong.update(primaryValue=np.nan, kl_dung=np.nan, don_gia_hop_le=np.nan, nguon_cung=np.nan)
+    bang = pd.DataFrame(dong + [trong])
+    # Một dòng đơn giá ngoại lai: vẫn tính vào giá trị nhập, không tính vào đơn giá
+    bang.loc[0, ["kl_dung", "don_gia_hop_le"]] = [1e12, False]
+    return bang
+
+
+def tao_cuong_do(bang=None, **thay_doi):
+    """Đối tượng dựng từ bảng mẫu; truyền tên tham số để đổi một giá trị."""
+    tham_so = dict(THAM_SO_CUONG_DO)
+    tham_so.update(thay_doi)
+    bang = tao_bang_cuong_do() if bang is None else bang
+    return CuongDoNhapKhau(bang, tham_so, "VNM", ["PHL"], GIAI_DOAN_CUONG_DO)
+
+
+def test_cuong_do_nhap_khau_khop_so_tinh_tay():
+    bang = tao_cuong_do().bang_cuong_do.set_index("ma_iso3_nuoc_nhap")
+
+    aaa = bang.loc["AAA"]
+    assert aaa["so_thang"] == 3  # tháng 04/2024 không báo cáo nên không đếm
+    assert aaa["nhap_trieu_usd"] == pytest.approx(12.0)
+    assert aaa["usd_moi_nguoi"] == pytest.approx(12.0)
+    assert aaa["thi_phan_truoc"] == pytest.approx(50.0)
+    assert aaa["thi_phan_sau"] == pytest.approx(2.5)
+    assert aaa["don_gia_nhap_usd_tan"] == pytest.approx(600.0)
+    assert bang.loc["BBB", "usd_moi_nguoi"] == pytest.approx(3.0)
+    assert bang["phan_khuc_gia"].to_dict() == {"AAA": "thấp", "CCC": "trung bình", "BBB": "cao"}
+    assert bang["la_diem_trung_chuyen"].to_dict() == {"AAA": True, "CCC": False, "BBB": False}
+
+
+def test_cuong_do_nhap_khau_chi_xet_nuoc_du_dieu_kien():
+    cuong_do = tao_cuong_do()
+
+    assert cuong_do.bang_cuong_do["ma_iso3_nuoc_nhap"].tolist() == ["AAA", "CCC", "BBB"]
+    assert len(cuong_do) == 3
+    assert "3 nước" in repr(cuong_do)
+
+
+def test_cuong_do_nhap_khau_nguong_va_thi_truong_tiem_nang():
+    cuong_do = tao_cuong_do()
+
+    assert cuong_do.nguong == pytest.approx(6.0)  # trung vị của 12, 6 và 3
+    bang = cuong_do.bang_cuong_do
+    assert bang["cuong_do_cao"].tolist() == [True, True, False]  # bằng ngưỡng vẫn là cao
+    # CCC cường độ cao nhưng đã mua 25% từ Việt Nam
+    assert cuong_do.thi_truong_tiem_nang["ma_iso3_nuoc_nhap"].tolist() == ["AAA"]
+
+
+def test_cuong_do_nhap_khau_theo_nhom_thu_nhap():
+    nhom = tao_cuong_do().theo_nhom_thu_nhap().set_index("nhom_thu_nhap")
+
+    assert nhom.loc["High income"].tolist() == [2, 1, 12.0]
+    assert nhom.loc["Upper middle income"].tolist() == [1, 0, 0.0]
+
+
+def test_cuong_do_nhap_khau_theo_nhom_thu_nhap_giu_nuoc_thieu_nhom():
+    bang = tao_bang_cuong_do()
+    bang.loc[bang["ma_iso3_nuoc_nhap"] == "BBB", "nhom_thu_nhap"] = np.nan
+
+    nhom = tao_cuong_do(bang).theo_nhom_thu_nhap()
+
+    assert nhom["so_nuoc_xet"].sum() == 3
+
+
+def test_cuong_do_nhap_khau_do_nhay_dem_so_lan_duoc_chon():
+    cuong_do = tao_cuong_do()
+
+    ket_qua = cuong_do.do_nhay([0.5], [5.0, 30.0], [1])
+
+    assert ket_qua["ma_iso3_nuoc_nhap"].tolist() == ["AAA", "CCC"]
+    assert ket_qua["so_lan"].tolist() == [2, 1]
+    assert ket_qua["ty_le"].tolist() == [1.0, 0.5]
+    assert cuong_do.tham_so["thi_phan_thap_phan_tram"] == 5.0  # đối tượng gốc không bị đổi
+
+
+def test_cuong_do_nhap_khau_do_nhay_doi_phan_vi_va_muc_nhap():
+    cuong_do = tao_cuong_do()
+
+    # Phân vị 1.0 đặt ngưỡng bằng nước cao nhất; mức 7 triệu USD loại CCC và BBB
+    theo_phan_vi = cuong_do.do_nhay([0.5, 1.0], [30.0], [1])
+    theo_muc_nhap = cuong_do.do_nhay([0.5], [30.0], [1, 7])
+
+    assert theo_phan_vi["so_lan"].tolist() == [2, 1]
+    assert theo_muc_nhap["so_lan"].tolist() == [2, 1]
+
+
+def test_cuong_do_nhap_khau_do_nhay_danh_sach_rong():
+    with pytest.raises(CauHinhError, match="ít nhất một giá trị"):
+        tao_cuong_do().do_nhay([], [5.0], [1])
+
+
+def test_cuong_do_nhap_khau_khong_nuoc_nao_du_dieu_kien():
+    cuong_do = tao_cuong_do(so_thang_toi_thieu_trong_nam=99)
+
+    assert len(cuong_do) == 0
+    assert np.isnan(cuong_do.nguong)
+    assert len(cuong_do.thi_truong_tiem_nang) == 0
+    assert len(cuong_do.theo_nhom_thu_nhap()) == 0
+    assert len(cuong_do.do_nhay([0.5], [5.0], [1000])) == 0
+
+
+def test_cuong_do_nhap_khau_phan_khuc_gia_theo_ranh_gioi():
+    don_gia = pd.Series([600.0, 700.0, 999.0, 1000.0, np.nan])
+
+    nhan = CuongDoNhapKhau.phan_khuc_gia(don_gia, [700, 1000])
+
+    assert nhan.tolist() == ["thấp", "trung bình", "trung bình", "cao", "không rõ"]
+    assert CuongDoNhapKhau.phan_khuc_gia(don_gia, [500, 900]).tolist()[0] == "trung bình"
+
+
+def test_cuong_do_nhap_khau_nhan_period_dang_chuoi_cua_tep_csv():
+    bang = tao_bang_cuong_do()
+    bang["period"] = bang["period"].dt.strftime("%Y-%m-%d")
+
+    pd.testing.assert_frame_equal(
+        tao_cuong_do(bang).bang_cuong_do, tao_cuong_do().bang_cuong_do
+    )
+
+
+def test_cuong_do_nhap_khau_period_dang_so_bao_loi():
+    bang = tao_bang_cuong_do()
+    bang["period"] = [int(str(ngay)[:7].replace("-", "")) for ngay in bang["period"]]
+
+    with pytest.raises(DuLieuKhongHopLeError, match="period"):
+        tao_cuong_do(bang)
+
+
+def test_cuong_do_nhap_khau_khong_sua_bang_dau_vao():
+    bang = tao_bang_cuong_do()
+
+    cuong_do = tao_cuong_do(bang)
+    ban_sao = cuong_do.bang_cuong_do
+    ban_sao.loc[0, "nhap_trieu_usd"] = -1.0
+
+    pd.testing.assert_frame_equal(bang, tao_bang_cuong_do())
+    assert cuong_do.bang_cuong_do.loc[0, "nhap_trieu_usd"] == pytest.approx(12.0)
+
+
+def test_cuong_do_nhap_khau_bang_loi_bao_ngoai_le():
+    bang = tao_bang_cuong_do()
+
+    with pytest.raises(BangRongError):
+        tao_cuong_do(bang.iloc[0:0])
+    with pytest.raises(ThieuCotError, match="dan_so"):
+        tao_cuong_do(bang.drop(columns="dan_so"))
+    with pytest.raises(CotToanThieuError, match="dan_so"):
+        tao_cuong_do(bang.assign(dan_so=np.nan))
+
+
+def test_cuong_do_nhap_khau_thieu_khoa_cau_hinh():
+    bang = tao_bang_cuong_do()
+
+    with pytest.raises(CauHinhError, match="nam"):
+        CuongDoNhapKhau(bang, {}, "VNM", [], GIAI_DOAN_CUONG_DO)
+    with pytest.raises(CauHinhError, match="sau"):
+        CuongDoNhapKhau(bang, THAM_SO_CUONG_DO, "VNM", [], {"truoc": ["2021-01", "2021-12"]})
+    with pytest.raises(CauHinhError, match="khong_co"):
+        tao_cuong_do().thi_phan_theo_nuoc("khong_co")
+
+
+def test_cuong_do_nhap_khau_tu_cau_hinh_doc_dung_muc():
+    cau_hinh = CauHinh.tu_tep(Path(__file__).resolve().parents[1] / "cau_hinh.yaml")
+
+    cuong_do = CuongDoNhapKhau.tu_cau_hinh(tao_bang_cuong_do(), cau_hinh)
+
+    assert cuong_do.tham_so == cau_hinh["cuong_do"]
+    assert cuong_do.ma_viet_nam == "VNM"
+    assert cuong_do.nuoc_loai == cau_hinh["du_lieu"]["thi_truong_truyen_thong"]
+    assert len(cuong_do) == 0  # bảng mẫu chỉ có ba tháng, cấu hình đòi 11 tháng
