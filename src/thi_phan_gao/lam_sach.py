@@ -1,3 +1,9 @@
+"""Các bước làm sạch danh mục, ghép nguồn phụ và hiệu chỉnh khối lượng (khối Huyền).
+
+Gồm ``KiemDauVaoMixin``, ``BuocChuanHoaDanhMuc``, ``BuocGhepNguonPhu`` và
+``BuocHieuChinhKhoiLuong``, kế thừa giao diện ``BuocLamSach``.
+"""
+
 import logging
 from collections.abc import Iterable, Mapping
 from typing import ClassVar
@@ -126,7 +132,7 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
         return iso_doi_tac.notna() & ~ma_doi_tac.isin(self._ma_doi_tac_vung)
 
     def _co_so_gia(self, bang: pd.DataFrame, la_nhap: pd.Series) -> np.ndarray:
-        """Xác định cơ sở giá ``CIF``/``FOB`` của ``primaryValue`` (nhập ưu tiên CIF, xuất ưu tiên FOB).
+        """Xác định cơ sở giá ``CIF``/``FOB`` của ``primaryValue`` (nhập: CIF, xuất: FOB).
         Tham so:
             bang: Bảng dữ liệu đầu vào.
             la_nhap: Mặt nạ boolean đánh dấu dòng nhập khẩu.
@@ -152,7 +158,7 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
         return np.select(dieu_kien, nhan, default="khac")
 
     def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
-        """Thêm ``doi_tac_la_quoc_gia``, ``nguon_cung`` và ``co_so_gia`` (gộp vùng vào ``nhan_nguon_khac``).
+        """Thêm ``doi_tac_la_quoc_gia``, ``nguon_cung`` và ``co_so_gia`` (gộp đối tác vùng).
         Tham so: bang: Bảng sau ``BuocChuyenKieu`` (không bị sửa tại chỗ).
         Tra ve: Bảng mới có thêm ba cột chuẩn hóa danh mục.
         Ngoai le:
@@ -192,11 +198,23 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
     Ghép thêm cột từ nhập khẩu mã phụ (100630) và xuất khẩu mã chính (1006) theo cùng cặp 
     (tháng, nước nhập, nước bán). Không cộng gộp mã 1006 với 100630 để tránh đếm lặp."""
 
-    COT_BAT_BUOC = (*KHOA_GHEP, "flowCode", "cmdCode", "primaryValue", "netWgt", "isNetWgtEstimated")
+    COT_BAT_BUOC = (
+        *KHOA_GHEP,
+        "flowCode",
+        "cmdCode",
+        "primaryValue",
+        "netWgt",
+        "isNetWgtEstimated",
+    )
     KHOA_NAM: ClassVar[list[str]] = ["ma_iso3_nuoc_nhap", "ma_iso3_nuoc_ban", "nam"]
     COT_SO_LIEU: ClassVar[list[str]] = ["primaryValue", "netWgt", "isNetWgtEstimated"]
 
-    def __init__(self, ma_chinh: str = "1006", ma_phu: str = "100630", ty_so_xuat_nhap_toi_thieu: float = 1.0) -> None:
+    def __init__(
+        self,
+        ma_chinh: str = "1006",
+        ma_phu: str = "100630",
+        ty_so_xuat_nhap_toi_thieu: float = 1.0,
+    ) -> None:
         """Khởi tạo bước ghép nguồn phụ.
 
         Tham so:
@@ -255,7 +273,7 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
             raise KhoaTrungError(f"Nguồn {ten_nguon}: {so_trung} dòng trùng khóa {KHOA_GHEP}")
 
     def _tach_nguon(self, bang: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
-        """Tách bảng dài thành 3 bảng con (nhập mã chính, nhập mã phụ, xuất mã chính) và kiểm trùng khóa.
+        """Tách bảng dài thành 3 bảng con (nhập chính, nhập phụ, xuất chính) và kiểm khóa.
 
         Tham so:
             bang (pd.DataFrame): Bảng dữ liệu dài đã chuẩn hóa danh mục.
@@ -268,12 +286,18 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
             KhoaTrungError: Khi một trong ba bảng con bị trùng khóa ``KHOA_GHEP``.
         """
         ma_hang = bang["cmdCode"].astype(str)
-        chinh = bang[(bang["flowCode"] == "M") & (ma_hang == self.ma_chinh)].copy()  # .copy() vì chinh sẽ bị thay đổi ở các bước sau, tránh thay đổi bang gốc
+        # .copy() vì chinh sẽ gắn thêm cột ở bước sau, tránh ảnh hưởng bảng gốc
+        chinh = bang[(bang["flowCode"] == "M") & (ma_hang == self.ma_chinh)].copy()
         phu = bang[(bang["flowCode"] == "M") & (ma_hang == self.ma_phu)]
         xuat = bang[(bang["flowCode"] == "X") & (ma_hang == self.ma_chinh)]
         if chinh.empty:
             raise BangRongError(f"{self.ten}: không có dòng nhập khẩu mã {self.ma_chinh}")
-        for ten, phan in ((f"nhập {self.ma_chinh}", chinh), (f"nhập {self.ma_phu}", phu), (f"xuất {self.ma_chinh}", xuat)):
+        cac_nguon = (
+            (f"nhập {self.ma_chinh}", chinh),
+            (f"nhập {self.ma_phu}", phu),
+            (f"xuất {self.ma_chinh}", xuat),
+        )
+        for ten, phan in cac_nguon:
             self.kiem_tra_khoa(phan, ten)
         return chinh, phu, xuat
 
@@ -300,7 +324,7 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
         return chinh.assign(xuat_chia_nhap=xuat_chia_nhap, la_xuat_khau_rong=la_rong.astype(bool))
 
     def _chon_cot_chinh(self, chinh: pd.DataFrame) -> pd.DataFrame:
-        """Lọc giữ các cột cần thiết (``COT_GIU``, ``COT_TUY_CHON``) và đổi tên cột nước theo vai trò nhập khẩu.
+        """Lọc giữ các cột cần thiết (``COT_GIU``, ``COT_TUY_CHON``) và chuẩn hóa tên cột nước.
 
         Tham so:
             chinh (pd.DataFrame): Bảng nhập khẩu mã chính sau khi gắn cán cân thương mại.
@@ -309,8 +333,11 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
             pd.DataFrame: Bảng gọn chỉ còn cột dùng cho các bước sau, đã đổi ``ten_nuoc_bao_cao``
             thành ``ten_nuoc_nhap`` và ``ten_doi_tac`` thành ``ten_nuoc_ban``.
         """
-        cot_lay = [c for c in COT_GIU if c in chinh.columns] + [c for c in COT_TUY_CHON if c in chinh.columns]
-        return chinh[cot_lay].rename(columns={"ten_nuoc_bao_cao": "ten_nuoc_nhap", "ten_doi_tac": "ten_nuoc_ban"})
+        cot_lay = [c for c in COT_GIU if c in chinh.columns] + [
+            c for c in COT_TUY_CHON if c in chinh.columns
+        ]
+        doi_ten = {"ten_nuoc_bao_cao": "ten_nuoc_nhap", "ten_doi_tac": "ten_nuoc_ban"}
+        return chinh[cot_lay].rename(columns=doi_ten)
 
     def _ghep_100630(self, chinh: pd.DataFrame, phu: pd.DataFrame) -> tuple[pd.DataFrame, int]:
         """Ghép số liệu nhập khẩu mã phụ (100630) vào bảng chính theo khóa ``KHOA_GHEP``.
@@ -333,12 +360,14 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
                 "isNetWgtEstimated": "kl_100630_uoc_tinh",
             }
         )
-        ket_qua = chinh.merge(cot_phu, on=KHOA_GHEP, how="left", validate="one_to_one", indicator="_nguon_phu")
+        ket_qua = chinh.merge(
+            cot_phu, on=KHOA_GHEP, how="left", validate="one_to_one", indicator="_nguon_phu"
+        )
         # Dòng khớp cả 2 bảng là "both", dòng chỉ có ở bảng chính là "left_only"
         ket_qua["co_dong_100630"] = ket_qua["_nguon_phu"] == "both"
         khong_co = ket_qua["_nguon_phu"] == "left_only"
         ket_qua.loc[khong_co, ["gia_tri_100630", "kl_100630"]] = 0.0
-        # Giữ cờ ước tính của mã 100630: khối lượng ước tính cho đơn giá sai, làm lệch ranh giới basmati
+        # Giữ cờ ước tính của mã 100630: KL ước tính cho đơn giá sai, làm lệch ranh giới basmati
         ket_qua["kl_100630_uoc_tinh"] = self.la_dung(ket_qua["kl_100630_uoc_tinh"])
         ket_qua = ket_qua.drop(columns="_nguon_phu")
 
@@ -355,7 +384,7 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
 
         Tra ve:
             pd.DataFrame: Bảng gồm khóa ``KHOA_NAM`` (``ma_iso3_nuoc_nhap``, ``ma_iso3_nuoc_ban``,
-            ``nam``) và cột ``he_so_xuat_nam`` (float); trả về bảng rỗng đúng cột nếu không có dòng hợp lệ.
+            ``nam``) và cột ``he_so_xuat_nam`` (float); trả bảng rỗng đúng cột nếu không có dòng.
         """
         la_uoc_tinh = self.la_dung(xuat["isNetWgtEstimated"])
         khai_that = (xuat["netWgt"] > 0) & (xuat["primaryValue"] > 0) & (~la_uoc_tinh)
@@ -503,17 +532,18 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
         cot_kl: str = "netWgt",
         cot_uoc_tinh: str = "isNetWgtEstimated",
     ) -> tuple[pd.Series, pd.Series]:
-        """Chọn khối lượng dùng được (kg) theo thứ tự ưu tiên: nhập khẩu thật -> quy đổi từ xuất khẩu -> thiếu.
+        """Chọn khối lượng dùng được (kg) theo ưu tiên: nhập thật -> quy đổi từ xuất -> thiếu.
 
         Tham so:
             bang (pd.DataFrame): Bảng rộng sau ``BuocGhepNguonPhu``.
-            gia_tri (pd.Series): Cột giá trị nhập khẩu (USD) đã ép kiểu số, cùng mã hàng với ``cot_kl``.
+            gia_tri (pd.Series): Cột giá trị nhập (USD) kiểu số, cùng mã hàng với ``cot_kl``.
             cot_kl (str): Tên cột khối lượng gốc (``netWgt`` của mã 1006 hoặc ``kl_100630``).
             cot_uoc_tinh (str): Tên cột cờ ước tính đi kèm ``cot_kl``.
 
         Tra ve:
             tuple[pd.Series, pd.Series]: ``(kl_dung, nguon_kl)``, gồm Series khối lượng dùng được
-            (float, ``NaN`` nếu thiếu) và Series nhãn nguồn (``"nhap_khau"``, ``"xuat_khau"``, ``"thieu"``).
+            (float, ``NaN`` nếu thiếu) và Series nguồn (``"nhap_khau"``, ``"xuat_khau"``,
+            ``"thieu"``).
         """
         kl_nhap = pd.to_numeric(bang[cot_kl], errors="coerce")
         he_so = pd.to_numeric(bang["he_so_xuat_nam"], errors="coerce")
@@ -545,7 +575,7 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
         duong = don_gia[don_gia > 0]
         if len(duong) < self.SO_DON_GIA_TOI_THIEU:
             return None
-        # Đơn giá lệch phải và luôn dương: lấy log để giảm lệch và tránh ngưỡng dưới bị âm, rồi exp() về lại USD/tấn
+        # Đơn giá lệch phải và dương: lấy log giảm lệch, tránh ngưỡng dưới âm, rồi exp() về USD/tấn
         log_gia = np.log(duong.to_numpy(dtype=np.float64))
         q1, q3 = np.quantile(log_gia, [0.25, 0.75])
         do_mo_rong = self.he_so_tukey * float(q3 - q1)
@@ -578,7 +608,7 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
 
         Tra ve:
             pd.DataFrame: Bảng mới bổ sung bốn cột khối lượng và đơn giá đã hiệu chỉnh; nếu bảng có
-            ``kl_100630_uoc_tinh`` thì thêm ``kl_100630_dung`` và ``nguon_kl_100630`` theo cùng cách.
+            ``kl_100630_uoc_tinh`` thì thêm ``kl_100630_dung`` và ``nguon_kl_100630``.
 
         Ngoai le:
             BangRongError: Khi bảng đầu vào rỗng.
@@ -592,17 +622,16 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
 
         tong_gt = float(gia_tri.sum())
         if tong_gt > 0:  # để tính tỉ trọng
-            # ti_trong cho biết trong tổng số tiền giao dịch của cả bảng, bao nhiêu phần trăm khối lượng đến từ
-            # nước nhập tự khai, bao nhiêu phần trăm được bù từ phía nước xuất, và bao nhiêu phần trăm vẫn bị thiếu
+            # Tỷ trọng giá trị theo nguồn khối lượng (nhập khai thật / bù từ xuất / thiếu)
             ti_trong = (gia_tri.groupby(nguon_kl).sum() / tong_gt).round(4).to_dict()
             nhat_ky.info(
-                "%s: vào=%d ra=%d; nguồn KL theo giá trị=%s; hàng rào Tukey=%s; %d đơn giá ngoại lai",
+                "%s: vào=%d ra=%d; nguồn KL=%s; hàng rào Tukey=%s; %d đơn giá ngoại lai",
                 self.ten,
                 len(bang),
                 len(bang),
                 ti_trong,
                 self._hang_rao,
-                int((don_gia.notna() & ~hop_le).sum())
+                int((don_gia.notna() & ~hop_le).sum()),
             )
         ket_qua = bang.assign(
             kl_dung=kl_dung,
@@ -611,12 +640,10 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
             don_gia_hop_le=hop_le.to_numpy(dtype=bool),
         )
         if "kl_100630_uoc_tinh" in bang.columns:
-            # Mã 100630 dùng cùng thứ tự ưu tiên; he_so_xuat_nam là hệ số của mã 1006 vì không có số xuất 100630
+            # Mã 100630 dùng cùng ưu tiên; he_so_xuat_nam từ mã 1006 do không có xuất 100630
             gia_tri_phu = pd.to_numeric(bang["gia_tri_100630"], errors="coerce")
-            kl_phu, nguon_phu = self._khoi_luong(bang, gia_tri_phu, "kl_100630", "kl_100630_uoc_tinh")
+            kl_phu, nguon_phu = self._khoi_luong(
+                bang, gia_tri_phu, "kl_100630", "kl_100630_uoc_tinh"
+            )
             ket_qua = ket_qua.assign(kl_100630_dung=kl_phu, nguon_kl_100630=nguon_phu)
         return ket_qua
-        
-
-
-

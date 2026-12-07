@@ -39,13 +39,25 @@ class ThiTruongNhapKhau:
 
         Ngoai le:
             ThieuCotError: Khi ``bang`` thiếu ít nhất một cột bắt buộc.
+            DuLieuKhongHopLeError: Khi cột ``period`` chứa giá trị không đổi sang ngày tháng được.
         """
         thieu = [cot for cot in self.COT_BAT_BUOC if cot not in bang.columns]
         if thieu:
             raise ThieuCotError(f"ThiTruongNhapKhau({ma_iso3}): thiếu cột {thieu}")
         self.ma_iso3 = ma_iso3
         self.ma_viet_nam = ma_viet_nam
-        co_bao_cao = bang[list(self.COT_BAT_BUOC)].dropna(subset=[self.COT_GIA_TRI])
+        co_bao_cao = bang[list(self.COT_BAT_BUOC)].dropna(subset=[self.COT_GIA_TRI]).copy()
+        if not pd.api.types.is_datetime64_any_dtype(co_bao_cao[self.COT_THANG]):
+            try:
+                co_bao_cao[self.COT_THANG] = pd.to_datetime(co_bao_cao[self.COT_THANG])
+            except (ValueError, TypeError) as loi:
+                raise DuLieuKhongHopLeError(
+                    f"ThiTruongNhapKhau({ma_iso3}): cột {self.COT_THANG} không hợp lệ"
+                ) from loi
+        if co_bao_cao[self.COT_THANG].isna().any():
+            raise DuLieuKhongHopLeError(
+                f"ThiTruongNhapKhau({ma_iso3}): cột {self.COT_THANG} có giá trị thiếu"
+            )
         self._bang = co_bao_cao.reset_index(drop=True)
 
     @classmethod
