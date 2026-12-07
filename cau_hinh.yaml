@@ -48,6 +48,8 @@ du_lieu:
   ma_van_tai_tong: 0                             # Dòng gộp: phương thức vận tải ở mã "tổng"
   ma_nuoc_gui_tong: 0                            # Dòng gộp: nước gửi hàng ở mã "tổng"
   ma_doi_tac_world: 0                            # Đối tác World: tổng của mọi đối tác, bỏ sau khi đối chiếu để không tính hai lần
+  ma_don_vi_kg: 8                                # V11: bảng Units of quantity của UN Comtrade
+  ma_don_vi_thieu: -1                            # V11: UN Comtrade không có/không ghi đơn vị
   cot_comtrade: [period, refYear, flowCode, reporterCode, partnerCode, partner2Code,  # Cột bắt buộc trong mỗi tệp Comtrade, cột khác của tệp gốc vẫn được giữ
                  cmdCode, classificationCode, customsCode, motCode, primaryValue, cifvalue,  # refYear là năm của kỳ, dùng để ghép dân số theo năm
                  fobvalue, netWgt, qtyUnitCode, isNetWgtEstimated, legacyEstimationFlag]
@@ -75,7 +77,7 @@ nguong:
   muc_tang_toi_thieu_diem: 1.0                   # Chỉ tính % giữ lại khi mức tăng >= 1 điểm %
   he_so_tukey: 1.5                               # Ngưỡng Tukey trên log(đơn giá) lọc ngoại lai
   sai_so_tong_doi_tac: 0.01                      # Sai lệch tối đa 1% khi đối chiếu dòng World
-  ty_le_lech_so_luong: 0.1                       # Gắn cờ nếu khối lượng quy đổi lệch > 10%
+  ty_le_lech_so_luong: 0.1                       # Gắn cờ nếu |qty - netWgt| > 10% netWgt khi cả hai cùng tính bằng kg
   thi_phan_ban_toi_thieu: 0.03                   # Ngưỡng thị phần bán >= 3% để loại nước xuất khẩu chính (WTO)
   ty_so_xuat_nhap_toi_thieu: 1.0                 # Ngưỡng xuất khẩu ròng (xuất/nhập > 1.0) đi kèm điều kiện trên
 

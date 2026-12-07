@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Mapping, Sequence
-from numbers import Integral
+from numbers import Integral, Real
 from pathlib import Path
 from typing import ClassVar
 
@@ -276,11 +276,158 @@ class BuocGiuDongTong(BuocLamSach):
 
 
 # ======================================================================
-# KHOI: <TenBuoc2> (lop con BuocLamSach) | Phu trach: <ten> | Viec: <Vxx>
-# Can co (muc 10.2): cai de ap_dung
+# KHOI: BuocChuyenKieu (lop con BuocLamSach) | Phu trach: Hieu | Viec: V11
 # ======================================================================
-# class <TenBuoc2>(BuocLamSach):
-#     """TODO: mot cau mo ta buoc nay."""
+class BuocChuyenKieu(BuocLamSach):
+    """Chuẩn hóa kỳ, mã nước và số lượng sau bước giữ dòng gộp."""
+
+    COT_MA_NUOC = ("reporterCode", "partnerCode")
+    COT_BAT_BUOC = ("period", *COT_MA_NUOC, "netWgt", "qty", "qtyUnitCode")
+
+    def __init__(
+        self, ma_don_vi_kg: int, ma_don_vi_thieu: int, ty_le_lech_so_luong: float
+    ) -> None:
+        """Lưu các quy tắc dùng khi chuẩn hóa số lượng.
+
+        Tham so:
+            ma_don_vi_kg: mã Comtrade chỉ lượng tính theo kg.
+            ma_don_vi_thieu: mã Comtrade chỉ lượng không có đơn vị xác định.
+            ty_le_lech_so_luong: ngưỡng lệch tương đối so với khối lượng ròng.
+        Ngoai le:
+            CauHinhError: khi mã hoặc ngưỡng không hợp lệ.
+        """
+        if (
+            isinstance(ma_don_vi_kg, bool)
+            or not isinstance(ma_don_vi_kg, Integral)
+            or ma_don_vi_kg <= 0
+        ):
+            raise CauHinhError("du_lieu.ma_don_vi_kg phải là số nguyên dương")
+        if (
+            isinstance(ma_don_vi_thieu, bool)
+            or not isinstance(ma_don_vi_thieu, Integral)
+            or ma_don_vi_thieu >= 0
+        ):
+            raise CauHinhError("du_lieu.ma_don_vi_thieu phải là số nguyên âm")
+        if (
+            isinstance(ty_le_lech_so_luong, bool)
+            or not isinstance(ty_le_lech_so_luong, Real)
+            or not 0 <= ty_le_lech_so_luong <= 1
+        ):
+            raise CauHinhError("nguong.ty_le_lech_so_luong phải là tỷ lệ từ 0 đến 1")
+        self.ma_don_vi_kg = ma_don_vi_kg
+        self.ma_don_vi_thieu = ma_don_vi_thieu
+        self.ty_le_lech_so_luong = ty_le_lech_so_luong
+
+    @classmethod
+    def tu_cau_hinh(cls, cau_hinh: CauHinh) -> BuocChuyenKieu:
+        """Dựng bước chuyển kiểu từ mã đơn vị và ngưỡng trong cấu hình.
+
+        Tham so:
+            cau_hinh: cấu hình của đồ án.
+        Tra ve:
+            Bước chuyển kiểu đã nạp tham số.
+        Ngoai le:
+            CauHinhError: khi thiếu hoặc sai cấu hình.
+        """
+        try:
+            return cls(
+                cau_hinh["du_lieu"]["ma_don_vi_kg"],
+                cau_hinh["du_lieu"]["ma_don_vi_thieu"],
+                cau_hinh["nguong"]["ty_le_lech_so_luong"],
+            )
+        except (KeyError, TypeError) as loi:
+            raise CauHinhError(f"Cấu hình của bước chuyển kiểu không hợp lệ: {loi}") from loi
+
+    @property
+    def ten(self) -> str:
+        """Trả về tên ngắn dùng trong nhật ký và thông báo lỗi."""
+        return "chuyen_kieu"
+
+    def _chuyen_ky(self, cot: pd.Series) -> pd.Series:
+        if pd.api.types.is_datetime64_any_dtype(cot.dtype):
+            ky = cot.dt.strftime("%Y%m").astype("string")
+        else:
+            ky = cot.astype("string").str.strip().str.replace(r"\.0+$", "", regex=True)
+        ky = ky.where(ky.str.fullmatch(r"[0-9]{6}", na=False))
+        ngay = pd.to_datetime(ky, format="%Y%m", errors="coerce")
+        if ngay.isna().any():
+            so_loi = int(ngay.isna().sum())
+            raise DuLieuKhongHopLeError(f"{self.ten}: period có {so_loi} ô thiếu hoặc sai YYYYMM")
+        return ngay
+
+    def _chuyen_ma_nuoc(self, cot: pd.Series) -> pd.Series:
+        ma = cot.astype("string").str.strip().str.replace(r"\.0+$", "", regex=True)
+        sai = ma.notna() & ~ma.str.fullmatch(r"[0-9]{1,3}", na=False)
+        if sai.any():
+            raise DuLieuKhongHopLeError(
+                f"{self.ten}: {cot.name} có {int(sai.sum())} mã ngoài dạng 1 đến 3 chữ số"
+            )
+        return ma.str.zfill(3)
+
+    @staticmethod
+    def _doc_so(cot: pd.Series) -> pd.Series:
+        la_boolean = cot.astype("string").isin(("True", "False"))
+        so = pd.to_numeric(cot.mask(la_boolean), errors="coerce").astype("float64")
+        return so.where(np.isfinite(so))
+
+    @staticmethod
+    def _dem_o_doi(truoc: pd.Series, sau: pd.Series) -> int:
+        return int((truoc.notna() & ~truoc.eq(sau).fillna(False)).sum())
+
+    def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
+        """Chuẩn hóa kiểu và gắn cờ lệch số lượng trên một bảng mới.
+
+        Tham so:
+            bang: các giao dịch sau bước giữ dòng gộp.
+        Tra ve:
+            Cùng các dòng, với kỳ đầu tháng, mã ba chữ số, số lượng đã chuẩn hóa,
+            cột thang, cờ co_lech_so_luong và hai số đếm kieu_sai, gia_tri_thieu.
+        Ngoai le:
+            DuLieuKhongHopLeError: khi thiếu cột, bảng rỗng hoặc có khóa sai định dạng.
+        """
+        self.kiem_tra_cot(bang, self.COT_BAT_BUOC, cot_can_gia_tri=("period",))
+        cot_moi = {"period": self._chuyen_ky(bang["period"])}
+        for ten_cot in self.COT_MA_NUOC:
+            cot_moi[ten_cot] = self._chuyen_ma_nuoc(bang[ten_cot])
+
+        net_wgt = self._doc_so(bang["netWgt"])
+        qty = self._doc_so(bang["qty"])
+        don_vi = self._doc_so(bang["qtyUnitCode"])
+        kg_bang_khong = net_wgt.eq(0)
+        don_vi_thieu = don_vi.eq(self.ma_don_vi_thieu)
+
+        cot_moi["netWgt"] = net_wgt.where(net_wgt.gt(0))
+        cot_moi["qty"] = qty.where(qty.ge(0))
+        ma_hop_le = don_vi.gt(0) & don_vi.lt(2**63) & don_vi.mod(1).eq(0)
+        cot_moi["qtyUnitCode"] = don_vi.where(ma_hop_le).astype("Int64")
+
+        so_khoi_luong_bang_khong = int(kg_bang_khong.sum())
+        so_ma_don_vi_thieu = int(don_vi_thieu.sum())
+        gia_tri_thieu = so_khoi_luong_bang_khong + so_ma_don_vi_thieu
+        kieu_sai = sum(self._dem_o_doi(bang[ten], gia_tri) for ten, gia_tri in cot_moi.items())
+        kieu_sai -= gia_tri_thieu
+        co_so_sanh = (
+            cot_moi["qtyUnitCode"].eq(self.ma_don_vi_kg).fillna(False)
+            & cot_moi["qty"].gt(0)
+            & cot_moi["netWgt"].notna()
+        )
+        chenh_lech = (cot_moi["qty"] - cot_moi["netWgt"]).abs()
+        vuot_nguong = chenh_lech.gt(self.ty_le_lech_so_luong * cot_moi["netWgt"])
+        cot_moi["co_lech_so_luong"] = vuot_nguong.astype("boolean").where(co_so_sanh)
+        cot_moi["thang"] = cot_moi["period"].dt.to_period("M")
+        nhat_ky.info(
+            "%s: %d ô chuẩn hóa kiểu, %d netWgt bằng 0 và %d mã đơn vị chuyển thành thiếu; "
+            "%d/%d dòng so được có lệch số lượng",
+            self.ten,
+            kieu_sai,
+            so_khoi_luong_bang_khong,
+            so_ma_don_vi_thieu,
+            int((co_so_sanh & vuot_nguong).sum()),
+            int(co_so_sanh.sum()),
+        )
+        return self.ghi_thong_ke(
+            bang.assign(**cot_moi), kieu_sai=kieu_sai, gia_tri_thieu=gia_tri_thieu
+        )
 
 
 # ======================================================================
