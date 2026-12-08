@@ -65,6 +65,11 @@ Ba cột `vung`, `nhom_thu_nhap`, `dan_so` trống ở cùng 8.157 dòng (0,97%)
 
 ## Chuẩn hóa kiểu và giá trị thiếu
 
+V17 đọc `primaryValue` dưới dạng số trước khi giữ dòng tổng. Kiểu số nullable của pandas
+được chuyển sang kiểu số NumPy trên bản sao. Mã số trong `reporterCode`, `partnerCode`,
+`partner2Code` và `motCode` được đọc thành số để V10 nhận ra các mã tổng. Bảng dưới ghi
+kiểu dữ liệu sau V11.
+
 | Cột | Kiểu sau V11 | Đơn vị | Miền giá trị và cách dùng | Nguồn |
 | --- | --- | --- | --- | --- |
 | `period` | datetime | ngày đầu tháng | Kỳ `YYYYMM` hợp lệ, ví dụ `202305` thành `2023-05-01`. Dùng làm khóa thời gian khi ghép nguồn. | UN Comtrade, chuyển kiểu từ `period` |
@@ -76,25 +81,32 @@ Ba cột `vung`, `nhom_thu_nhap`, `dan_so` trống ở cùng 8.157 dòng (0,97%)
 | `qtyUnitCode` | `Int64` | mã đơn vị Comtrade | Mã nguyên dương hoặc `<NA>`. Mã 8 là kg, mã −1 chuyển thành thiếu. Mã dương khác được giữ nguyên. | [Bảng mã đơn vị UN Comtrade](https://comtradeplus.un.org/en/reference-tables?table=qtyunit) |
 | `co_lech_so_luong` | `boolean` nhận giá trị thiếu | cờ | `True` nếu `abs(qty - netWgt) > nguong.ty_le_lech_so_luong × netWgt`. `False` nếu đã so và trong ngưỡng. `<NA>` nếu thiếu số dương hoặc đơn vị chưa phải kg. | Từ `qty`, `qtyUnitCode` và `netWgt` |
 
-## Thống kê làm sạch (V11)
+## Thống kê làm sạch
 
-| Khóa thống kê | Kiểu | Đơn vị | Cách tính |
-| --- | --- | --- | --- |
-| `gia_tri_thieu` | Số nguyên không âm | Ô | Đếm các ô `netWgt = 0` và `qtyUnitCode = -1` được V11 chuyển thành thiếu. Hai ô trên cùng một dòng được tính là hai. |
-
-Số đếm của cả chuỗi làm sạch (`danh_muc_chuan_hoa` hiện bằng 0 vì chưa bước nào ghi số đếm):
+Lấy thống kê từ DataFrame trả về bởi `lam_sach` trước khi ghi CSV. Các số trong bảng là
+giá trị đối chiếu khi chạy trên bộ dữ liệu của nhóm.
 
 | Khóa thống kê | Kiểu | Đơn vị | Cách tính |
 | --- | --- | --- | --- |
 | `ban_ghi_trung` | Số nguyên không âm | Dòng | Dòng chia nhỏ và dòng World mà `BuocGiuDongTong` bỏ: 561.321. |
 | `kieu_sai` | Số nguyên không âm | Ô | Ô được `BuocChuyenKieu` đổi kiểu hoặc cách biểu diễn: 831.999, gồm `period`, `reporterCode`, `partnerCode` của 277.333 dòng. |
-| `gia_tri_thieu` | Số nguyên không âm | Ô và dòng | Tổng cả chuỗi 3.353: 1.646 ô của `BuocChuyenKieu` cộng 1.707 dòng tháng không báo cáo do `BuocLapLuoiThang` thêm. |
+| `gia_tri_thieu` | Số nguyên không âm | Ô và dòng | Tổng 3.353, gồm 1.646 ô `netWgt = 0` hoặc `qtyUnitCode = -1` được V11 chuyển thành thiếu và 1.707 dòng tháng không báo cáo do V14 thêm. Hai ô sentinel trên cùng một dòng tính là hai. |
+| `danh_muc_chuan_hoa` | Số nguyên không âm | Dòng | Đếm 3.688 dòng nhập có đối tác được V12 gộp vào `NGUON_KHAC` trước khi ghép mã HS, gồm 1.952 dòng HS 1006 và 1.736 dòng HS 100630. |
 
 ## Bảng sạch `data/processed/gao_sach.csv`
 
 Kết quả của sáu bước làm sạch theo thứ tự `BuocGiuDongTong`, `BuocChuyenKieu`, `BuocChuanHoaDanhMuc`, `BuocGhepNguonPhu`, `BuocHieuChinhKhoiLuong`, `BuocLapLuoiThang`: 97.120 dòng, 50 cột. Trong đó 95.413 dòng có số liệu, mỗi dòng là một bộ (tháng, nước nhập, nước bán) của nhập khẩu mã HS 1006; số liệu mã 100630 và số liệu xuất khẩu của nước bán nằm ở cột riêng, không cộng vào `primaryValue`. 1.707 dòng còn lại đại diện cho tháng một nước không báo cáo (`thang_co_bao_cao` sai): chỉ có kỳ, nước nhập, giai đoạn và các cột tính theo nước, các cột giao dịch và `dan_so` để trống. Miền giá trị đo trên dữ liệu tải ngày 01/12/2026; số ô trống ghi dưới đây tính trên 95.413 dòng có số liệu.
 
-Các cột `period`, `thang`, `partnerCode`, `netWgt`, `qty`, `qtyUnitCode`, `co_lech_so_luong` mô tả ở mục chuẩn hóa kiểu; `ma_iso3_nuoc_nhap`, `ma_iso3_nuoc_ban`, `vung`, `nhom_thu_nhap`, `dan_so`, `giai_doan`, `su_kien_hieu_luc` mô tả ở mục bảng hợp nhất (trong bảng sạch, `vung` và `nhom_thu_nhap` chỉ trống ở 117 dòng của Montserrat). Khi đọc lại tệp CSV cần `dtype={"partnerCode": str}` để giữ số 0 đầu.
+Các cột `period`, `thang`, `partnerCode`, `netWgt`, `qty`, `qtyUnitCode` và
+`co_lech_so_luong` dùng quy ước ở mục chuẩn hóa kiểu. Với pandas 3.1.1 và dữ liệu của nhóm,
+`qtyUnitCode` có kiểu `Int64` sau V11 và kiểu `Float64` nhận giá trị thiếu trong DataFrame
+bảng sạch sau khi V14 nối các dòng tháng không báo cáo. Các mã đơn vị vẫn có giá trị nguyên.
+Các cột `ma_iso3_nuoc_nhap`,
+`ma_iso3_nuoc_ban`, `vung`, `nhom_thu_nhap`, `dan_so`, `giai_doan` và
+`su_kien_hieu_luc` dùng quy ước ở mục bảng hợp nhất. Trong các dòng có báo cáo,
+`vung`, `nhom_thu_nhap` và `dan_so` trống ở 105 dòng của Montserrat. Có thể đọc CSV với
+`parse_dates=["period"]` để khôi phục kiểu ngày và `dtype={"partnerCode": "string"}`
+để giữ số 0 đầu. Cột `thang` có dạng `YYYY-MM` trong CSV.
 
 ### Giá trị, danh mục và nguồn cung
 

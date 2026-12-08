@@ -1,0 +1,6 @@
+period,refYear,flowCode,reporterCode,partnerCode,partner2Code,cmdCode,classificationCode,customsCode,motCode,primaryValue,cifvalue,fobvalue,netWgt,qty,qtyUnitCode,isNetWgtEstimated,legacyEstimationFlag,ma_iso3_nuoc_nhap,ten_nuoc_bao_cao,ma_iso3_nuoc_ban,ten_doi_tac,nhom_thu_nhap,vung,dan_so,giai_doan
+202101,2021,M,36,704,0,1006,H6,C00,0,100,100,,0,0,-1,False,0,AUS,Úc,VNM,Việt Nam,High income,East Asia & Pacific,1000000,truoc
+202101,2021,M,36,490,0,1006,H6,C00,0,50,50,,20,20,8,False,0,AUS,Úc,OAS,Vùng mẫu,High income,East Asia & Pacific,1000000,truoc
+202101,2021,M,36,490,0,100630,H6,C00,0,30,30,,10,10,8,False,0,AUS,Úc,OAS,Vùng mẫu,High income,East Asia & Pacific,1000000,truoc
+202101,2021,M,36,0,0,1006,H6,C00,0,150,150,,20,20,8,False,0,AUS,Úc,W00,World,High income,East Asia & Pacific,1000000,truoc
+202101,2021,M,36,704,0,1006,H6,C00,1,100,100,,0,0,-1,False,0,AUS,Úc,VNM,Việt Nam,High income,East Asia & Pacific,1000000,truoc

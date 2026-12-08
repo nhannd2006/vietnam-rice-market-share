@@ -8,7 +8,7 @@ Dự án xây dựng một chương trình Python hoàn chỉnh, tổ chức the
 
 ---
 
-## Câu hỏi phân tích
+## Cau hoi phan tich
 
 1. **Biến động & mức độ giữ lại thị phần:**  
    Trong giai đoạn Ấn Độ hạn chế xuất khẩu gạo trắng (07/2023 – 09/2024), thị phần gạo Việt Nam trong nhập khẩu của các nước báo cáo thay đổi bao nhiêu, tập trung ở nhóm nước nào (xét theo mức thu nhập và mức độ phụ thuộc vào gạo Ấn Độ), và giữ lại được bao nhiêu sau khi lệnh hạn chế được nới lỏng (có xét đến hiệu ứng cơ cấu vs. nội tại và độ nhạy)?
@@ -18,7 +18,7 @@ Dự án xây dựng một chương trình Python hoàn chỉnh, tổ chức the
 
 ---
 
-## Nguồn dữ liệu
+## Nguon du lieu
 
 Chương trình hợp nhất **2 nguồn dữ liệu độc lập** bằng phép `merge` theo khóa chuẩn hóa:
 
@@ -40,7 +40,7 @@ Chương trình hợp nhất **2 nguồn dữ liệu độc lập** bằng phép
 
 ---
 
-## Cách chạy
+## Cach chay
 
 TODO: kiểm tra lại toàn bộ dãy lệnh trên một máy sạch.
 
@@ -89,7 +89,7 @@ Sau khi tải, giai đoạn nạp ghép các nguồn thành một bảng chưa l
 
 ---
 
-## Cấu trúc thư mục
+## Cau truc thu muc
 
 ```
 vietnam-rice-market-share/
@@ -134,7 +134,7 @@ vietnam-rice-market-share/
 
 ---
 
-## Danh sách lớp
+## Danh sach lop
 
 | Lớp | Tệp | Trách nhiệm |
 | --- | --- | --- |
@@ -171,26 +171,33 @@ Lớp ngoại lệ trong `lop_co_so.py` kế thừa `DoAnError`. Họ lỗi làm
 
 ---
 
-## Quyết định làm sạch dữ liệu
+## Quyet dinh lam sach du lieu
 
-Khi dùng `kiem_tra_cot()` trong một bước, truyền các cột cần có và chỉ thêm vào
-`cot_can_gia_tri` những cột mà bước đó thực sự cần ít nhất một giá trị.
+Chạy `python chay.py --giai-doan lam-sach` sau giai đoạn nạp. Lệnh đọc
+`data/interim/gao_hop_nhat.csv`, chạy sáu bước theo thứ tự dưới đây và ghi
+`data/processed/gao_sach.csv`. Khi dùng `--cau-hinh`, lệnh lấy cả đường dẫn và tham số
+làm sạch từ tệp YAML đã chọn. Tệp cấu hình, nhật ký, CSV đầu vào và CSV đầu ra phải
+riêng biệt. Lệnh kiểm tra các đường dẫn này trước khi mở nhật ký.
 
-Mỗi bước có thể ghi số ô hoặc dòng đã xử lý. Ví dụ, bước lọc dòng gọi
-`self.ghi_thong_ke(bang_ket_qua, ban_ghi_trung=so_dong_da_loai)`.
-Gọi `thong_ke_lam_sach(truoc, sau)` trên DataFrame kết quả trước khi ghi CSV để giữ số đếm
-của từng bước, kể cả khi bước ghép bảng làm thay đổi số dòng.
+Lệnh gọi `thong_ke_lam_sach(truoc, sau)` trên DataFrame còn trong bộ nhớ và ghi bốn bộ đếm
+vào nhật ký. Khi nối V20, dùng bốn bộ đếm lấy ở bước này cho khóa `thong_ke_lam_sach`
+trong `tom_tat.json`. CSV chỉ lưu các cột dữ liệu nên đọc lại CSV sẽ mất các bộ đếm.
 
 | Khuyết tật gặp phải | Cách xử lý | Lý do chọn cách đó |
 | --- | --- | --- |
-| Bảng rỗng, thiếu cột bắt buộc hoặc cột nhận diện giao dịch hay `primaryValue` toàn thiếu | Dừng và báo lỗi cấu trúc tương ứng | Bước sau cần nhận diện giao dịch và có giá trị để xử lý. Các cột như `netWgt` có thể toàn thiếu để bước hiệu chỉnh xử lý tiếp. |
+| Bảng rỗng, thiếu hoặc trùng tên cột, cột nhận diện giao dịch hay `primaryValue` toàn thiếu | Dừng và báo lỗi cấu trúc tương ứng. CLI kiểm cả tiêu đề CSV trước khi pandas đổi tên cột trùng. | Bước sau cần nhận diện giao dịch và đọc đúng cột USD. Các cột như `netWgt` có thể toàn thiếu để bước hiệu chỉnh xử lý tiếp. |
+| Ô có dữ liệu trong `primaryValue` không đọc được thành số hữu hạn | Dừng trước bước giữ dòng tổng và báo tên cột cùng số ô lỗi | Các phép cộng và đối chiếu trị giá USD cần số hợp lệ. Dừng sớm để tránh bỏ sót trị giá giao dịch. |
+| Kiểu số nullable của pandas trong `primaryValue` | V17 chuyển sang kiểu số NumPy trên bản sao trước khi tính đơn giá. Giữ USD hợp lệ và giữ trống đơn giá khi thiếu kg. | Các bước đối chiếu và tính giá dùng được cùng cách biểu diễn giá trị thiếu. |
+| Mã nước hoặc mã vận tải được đọc dưới dạng chuỗi chữ số | V17 đọc `reporterCode`, `partnerCode`, `partner2Code` và `motCode` thành số trước khi giữ dòng tổng. V11 tiếp tục đưa mã nước về chuỗi ba chữ số. | V10 nhận đúng mã tổng và mã World ở cả hai kiểu đầu vào, tránh tính lặp trị giá nhập khẩu. |
 | Bản ghi trùng do dòng chia nhỏ theo thủ tục hải quan, vận tải, nước gửi hàng (542.659 dòng, chỉ ở tệp nhập khẩu 1006) | `BuocGiuDongTong` giữ dòng gộp (`customsCode` = C00, `motCode` = 0, `partner2Code` = 0), bỏ dòng chia nhỏ | Các dòng chia nhỏ cộng lại bằng dòng gộp: 236.445/236.447 bộ khớp trong 1%, không bộ nào thiếu dòng gộp. Giữ cả hai mức thì giá trị gấp 2,40 lần |
 | Bản ghi trùng do dòng đối tác World (`partnerCode` = 0, 18.662 dòng) | Đối chiếu rồi bỏ. Cả bước bỏ 561.321 dòng (`ban_ghi_trung`), còn 277.333 | Dòng World bằng tổng các đối tác: 18.660/18.662 bộ khớp trong 1%, không dòng nào thiếu đối tác. Giữ thì giá trị bị tính hai lần |
 | Kỳ và mã nước cần đổi kiểu (ví dụ `202305` và mã `36`) | Đổi kỳ sang ngày đầu tháng, thêm `thang` kiểu tháng và chuẩn hóa mã nước báo cáo/đối tác thành chuỗi ba chữ số | V12 dùng được `period.dt.year` và mã ngắn giữ đúng số 0 đầu. Kỳ thiếu hoặc mã sai định dạng báo lỗi để tránh ghép sai tháng hoặc nước |
 | Khối lượng bằng 0, mã đơn vị bằng −1 | Đổi về giá trị thiếu ở từng cột. Giữ USD, khối lượng dương và cờ ước tính để bước sau dùng | Có 89 dòng sau V10 vừa có mã đơn vị −1 vừa có kg dương. Mã đơn vị mô tả `qty`, nên bỏ luôn kg dương sẽ làm mất dữ liệu dùng được |
 | `qty` và `netWgt` có thể lệch khi cùng đo bằng kg | Nếu cả hai dương và mã đơn vị bằng 8, gắn cờ khi độ lệch tuyệt đối vượt 10% của `netWgt`. Cờ thiếu khi chưa đủ dữ liệu để so | Trên 94.758 dòng nhập HS 1006 so được sau V10, ngưỡng 5%, 10% và 20% lần lượt gắn cờ 2.468, 2.286 và 2.000 dòng. Cờ dùng để rà soát, mọi dòng vẫn được giữ |
-| Khối lượng ước tính SUV (`flag=6`), đặc biệt tại Philippines 2021–2023 | TODO | TODO |
-| TODO | TODO | TODO |
+| Mã đối tác vùng hoặc đối tác thiếu ISO3, cơ sở giá CIF/FOB khác nhau | V12 gộp các dòng nhập tương ứng vào `NGUON_KHAC` và ghi cơ sở giá. `danh_muc_chuan_hoa` đếm số dòng nhập đổi nguồn ở cả hai mã HS trước khi ghép. | Giữ giá trị của các nguồn này trong tổng nhập và biết giá gốc dựa trên CIF hay FOB. |
+| Dữ liệu nhập HS 1006, nhập HS 100630 và xuất HS 1006 nằm trên các dòng riêng | V12 lấy nhập HS 1006 làm gốc, ghép hai bảng phụ theo tháng và cặp nước. Giao dịch HS 1006 không có dòng HS 100630 tương ứng nhận giá trị HS 100630 bằng 0. | Giữ một dòng cho mỗi giao dịch HS 1006 và tránh cộng trùng mã con vào tổng giá trị nhập. |
+| Khối lượng ước tính hoặc thiếu, đơn giá bất thường | V13 ưu tiên kg dương do nước nhập khai thật. Nếu thiếu nguồn này thì dùng USD nhập nhân hệ số kg/USD khai thật phía xuất theo cặp nước và năm. Khi thiếu cả hai nguồn, giữ kg hiệu chỉnh là thiếu. Gắn cờ đơn giá bằng hàng rào Tukey trên logarit. | Giữ giá trị USD phục vụ tính thị phần và truy được nguồn khối lượng dùng để tính đơn giá. |
+| Nước nhập không báo cáo một số tháng hoặc là nước xuất khẩu chính | V14 thêm một dòng để trống số giao dịch cho mỗi tháng không báo cáo. Mẫu chính yêu cầu báo cáo ít nhất 80% số tháng ở từng giai đoạn và áp dụng tiêu chí nước xuất khẩu chính trong cấu hình. | Phân biệt tháng thiếu báo cáo với giao dịch có giá trị 0 và giữ mẫu nước nhất quán giữa các giai đoạn. |
 
 V11 ghi hai bộ đếm vào thống kê làm sạch.
 
@@ -203,8 +210,8 @@ V11 ghi hai bộ đếm vào thống kê làm sạch.
   số ô theo từng cột.
 
 Hai bộ đếm của V11 chỉ xét các ô đã có giá trị trong bảng đầu vào. Bước lập
-lưới tháng ghi số kỳ không có báo cáo vào cùng khóa `gia_tri_thieu`. Số liệu
-trên slide lấy từ lần chạy chuỗi làm sạch của nhóm.
+lưới tháng ghi số dòng tháng không có báo cáo vào cùng khóa `gia_tri_thieu`.
+Định nghĩa của cả bốn bộ đếm và ý nghĩa các cột có trong `tai_lieu/tu_dien_du_lieu.md`.
 [Bảng mã đơn vị của UN Comtrade](https://comtradeplus.un.org/en/reference-tables?table=qtyunit).
 
 Để tái lập kiểm tra ngưỡng trên dữ liệu của nhóm, chạy đoạn Python sau từ thư
@@ -227,7 +234,7 @@ for nguong in (0.05, 0.10, 0.20):
 
 ---
 
-## Kết quả chính
+## Ket qua chinh
 
 TODO: điền các con số trả lời câu hỏi, trùng với khóa `"ket_qua"` trong `ket_qua/tom_tat.json`.
 
@@ -237,7 +244,7 @@ TODO: điền các con số trả lời câu hỏi, trùng với khóa `"ket_qua
 
 ---
 
-## Môi trường
+## Moi truong
 
 | Thành phần | Phiên bản |
 | --- | --- |
