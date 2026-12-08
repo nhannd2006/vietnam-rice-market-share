@@ -7,7 +7,8 @@ from collections.abc import Mapping, Sequence
 import numpy as np
 import pandas as pd
 
-from .lop_co_so import DuLieuKhongHopLeError, ThieuCotError
+from .cau_hinh import CauHinh
+from .lop_co_so import CauHinhError, DuLieuKhongHopLeError, ThieuCotError, kiem_tra_bang
 
 TRIEU = 1_000_000
 PHAN_TRAM = 100
@@ -172,12 +173,311 @@ class NhomThiTruong:
     """Mot nhom nuoc, tinh thi phan nhom va phan giu lai."""
 
 
-# ======================================================================
-# KHOI: CuongDoNhapKhau | Phu trach: Nhan | Viec: <Vxx>
-# Can co (muc 10.2): it nhat mot @property, __len__ (ten lop do Nhan dat)
-# ======================================================================
 class CuongDoNhapKhau:
-    """Tinh cuong do nhap khau binh quan dau nguoi, chon thi truong cuong do cao - thi phan thap."""
+    """Cường độ nhập khẩu gạo bình quân đầu người và các thị trường còn dư địa.
+    Cường độ bằng giá trị nhập khẩu gạo mã 1006 cả năm chia dân số (USD mỗi người). Kết quả chỉ mô
+    tả: điểm trung chuyển không tách được phần tái xuất, mã HS 6 số không tách được loại gạo.
+    """
+
+    KG_MOI_TAN = 1000
+    COT_BAT_BUOC = (
+        "period",
+        "ma_iso3_nuoc_nhap",
+        "ten_nuoc_nhap",
+        "nhom_thu_nhap",
+        "dan_so",
+        "nguon_cung",
+        "primaryValue",
+        "kl_dung",
+        "don_gia_hop_le",
+        "la_nuoc_xuat_khau_chinh",
+    )
+    COT_CAN_GIA_TRI = ("period", "ma_iso3_nuoc_nhap", "primaryValue", "dan_so")
+    KHOA_THAM_SO = (
+        "nam",
+        "nhap_khau_toi_thieu_trieu_usd",
+        "so_thang_toi_thieu_trong_nam",
+        "phan_vi_cuong_do_cao",
+        "thi_phan_thap_phan_tram",
+        "diem_trung_chuyen",
+        "ranh_gioi_phan_khuc_gia_usd_tan",
+    )
+    COT_KET_QUA = (
+        "ma_iso3_nuoc_nhap",
+        "ten_nuoc_nhap",
+        "nhom_thu_nhap",
+        "so_thang",
+        "nhap_trieu_usd",
+        "dan_so",
+        "usd_moi_nguoi",
+        "thi_phan_truoc",
+        "thi_phan_sau",
+        "don_gia_nhap_usd_tan",
+        "phan_khuc_gia",
+        "la_diem_trung_chuyen",
+        "cuong_do_cao",
+        "thi_truong_tiem_nang",
+    )
+
+    def __init__(
+        self,
+        bang: pd.DataFrame,
+        tham_so: dict,
+        ma_viet_nam: str,
+        nuoc_loai: list[str],
+        giai_doan: dict[str, list[str]],
+    ) -> None:
+        """Tính bảng cường độ từ bảng sạch; không sửa bảng truyền vào.
+        Tham số:
+            bang: bảng do lam_sach trả về (mọi nước nhập, mọi tháng).
+            tham_so: mục cuong_do của cấu hình.
+            ma_viet_nam: giá trị cột nguon_cung ứng với Việt Nam.
+            nuoc_loai: các thị trường truyền thống mà câu hỏi đã loại ra.
+            giai_doan: mục giai_doan của cấu hình, cần hai khóa truoc và sau.
+        Ngoại lệ:
+            BangRongError: khi bảng rỗng.
+            ThieuCotError: khi thiếu cột trong COT_BAT_BUOC.
+            CotToanThieuError: khi một cột trong COT_CAN_GIA_TRI không có giá trị nào.
+            DuLieuKhongHopLeError: khi cột period là số thay vì ngày.
+            CauHinhError: khi tham_so hoặc giai_doan thiếu khóa.
+        """
+        kiem_tra_bang(bang, self.COT_BAT_BUOC, self.COT_CAN_GIA_TRI, type(self).__name__)
+        thieu = [khoa for khoa in self.KHOA_THAM_SO if khoa not in tham_so]
+        thieu += [ten for ten in ("truoc", "sau") if ten not in giai_doan]
+        if thieu:
+            raise CauHinhError(f"{type(self).__name__}: cấu hình thiếu khóa {thieu}")
+        self.tham_so = dict(tham_so)
+        self.ma_viet_nam = ma_viet_nam
+        self.nuoc_loai = list(nuoc_loai)
+        self.giai_doan = dict(giai_doan)
+        # Dòng trống của tháng không báo cáo (primaryValue thiếu) không được tính là có số liệu
+        self._bang = bang.loc[~bang["primaryValue"].isna(), list(self.COT_BAT_BUOC)]
+        self._bang_cuong_do = self.tinh_bang()
+
+    @classmethod
+    def tu_cau_hinh(cls, bang: pd.DataFrame, cau_hinh: CauHinh) -> CuongDoNhapKhau:
+        """Dựng đối tượng từ các mục cuong_do, du_lieu và giai_doan của cau_hinh.yaml.
+        Tham số:
+            bang: bảng do lam_sach trả về.
+            cau_hinh: đối tượng CauHinh.
+        Trả về:
+            Đối tượng CuongDoNhapKhau.
+        Ngoại lệ:
+            CauHinhError: khi cau_hinh.yaml thiếu khóa cần dùng.
+            DuLieuKhongHopLeError: khi bảng rỗng, thiếu cột hoặc cột cần dùng toàn thiếu.
+        """
+        try:
+            ma_viet_nam = cau_hinh["du_lieu"]["ma_iso3_viet_nam"]
+            nuoc_loai = cau_hinh["du_lieu"]["thi_truong_truyen_thong"]
+        except KeyError as loi:
+            raise CauHinhError(f"cau_hinh.yaml thiếu khóa {loi}")
+        return cls(bang, cau_hinh["cuong_do"], ma_viet_nam, nuoc_loai, cau_hinh["giai_doan"])
+
+    @staticmethod
+    def phan_khuc_gia(don_gia: pd.Series, ranh_gioi: list[float]) -> pd.Series:
+        """Xếp đơn giá nhập (USD/tấn) vào ba phân khúc thấp, trung bình, cao.
+        Tham số:
+            don_gia: đơn giá nhập của từng nước, có thể có ô thiếu.
+            ranh_gioi: hai ranh giới tăng dần; đơn giá bằng ranh giới thuộc phân khúc trên.
+        Trả về:
+            Series nhãn "thấp", "trung bình", "cao"; "không rõ" khi không có đơn giá.
+        """
+        duoi, tren = ranh_gioi
+        tu_muc_duoi = np.where(don_gia < tren, "trung bình", "cao")
+        nhan = np.where(don_gia < duoi, "thấp", tu_muc_duoi)
+        # So sánh với ô thiếu luôn cho False nên phải xét riêng, nếu không ô thiếu thành "cao"
+        nhan = np.where(don_gia.isna(), "không rõ", nhan)
+        return pd.Series(nhan, index=don_gia.index)
+
+    def thi_phan_theo_nuoc(self, ten_giai_doan: str) -> pd.DataFrame:
+        """Thị phần Việt Nam theo giá trị của từng nước nhập trong một giai đoạn.
+        Tham số:
+            ten_giai_doan: một khóa của mục giai_doan, ví dụ "truoc" hoặc "sau".
+        Trả về:
+            Bảng hai cột ma_iso3_nuoc_nhap và thi_phan_<tên> (phần trăm), gồm các nước có báo cáo.
+        Ngoại lệ:
+            CauHinhError: khi không có giai đoạn tên ấy.
+        """
+        if ten_giai_doan not in self.giai_doan:
+            raise CauHinhError(f"Không có giai đoạn {ten_giai_doan!r} trong mục giai_doan")
+        dau, cuoi = self.giai_doan[ten_giai_doan]
+        # period luôn là ngày đầu tháng nên cả hai đầu khoảng đều lấy ngày 01
+        trong_ky = self._bang[self._bang["period"].between(f"{dau}-01", f"{cuoi}-01")]
+        la_viet_nam = trong_ky["nguon_cung"] == self.ma_viet_nam
+        tu_viet_nam = np.where(la_viet_nam, trong_ky["primaryValue"], 0.0)
+        nhom = trong_ky.assign(tu_viet_nam=tu_viet_nam)
+        nhom = nhom.groupby("ma_iso3_nuoc_nhap", as_index=False)
+        ket_qua = nhom.agg(tong=("primaryValue", "sum"), viet_nam=("tu_viet_nam", "sum"))
+        cot = f"thi_phan_{ten_giai_doan}"
+        ket_qua[cot] = PHAN_TRAM * ket_qua["viet_nam"] / ket_qua["tong"]
+        return ket_qua[["ma_iso3_nuoc_nhap", cot]]
+
+    def don_gia_theo_nuoc(self, bang: pd.DataFrame) -> pd.DataFrame:
+        """Đơn giá nhập của từng nước, chỉ tính trên các dòng có đơn giá hợp lệ.
+        Tham số:
+            bang: các dòng cần tính, có cột primaryValue, kl_dung và don_gia_hop_le.
+        Trả về:
+            Bảng hai cột ma_iso3_nuoc_nhap và don_gia_nhap_usd_tan.
+        """
+        # isin([True]) bỏ cả đơn giá ngoại lai lẫn ô trống
+        hop_le = bang[bang["don_gia_hop_le"].isin([True])]
+        nhom = hop_le.groupby("ma_iso3_nuoc_nhap", as_index=False)
+        tong = nhom[["primaryValue", "kl_dung"]].sum()
+        tong["don_gia_nhap_usd_tan"] = tong["primaryValue"] / tong["kl_dung"] * self.KG_MOI_TAN
+        return tong[["ma_iso3_nuoc_nhap", "don_gia_nhap_usd_tan"]]
+
+    def tinh_nguong(self, bang: pd.DataFrame) -> float:
+        """Phân vị phan_vi_cuong_do_cao của cột usd_moi_nguoi.
+        Tham số:
+            bang: bảng các nước đủ điều kiện.
+        Trả về:
+            Ngưỡng cường độ cao (USD mỗi người); NaN khi bảng không có nước nào.
+        """
+        return float(bang["usd_moi_nguoi"].quantile(self.tham_so["phan_vi_cuong_do_cao"]))
+
+    def tinh_bang(self) -> pd.DataFrame:
+        """Tính bảng cường độ của các nước đủ điều kiện xét trong năm cấu hình.
+        Loại nước xuất khẩu chính và thị trường truyền thống; yêu cầu đủ số tháng báo cáo, giá trị
+        nhập từ mức tối thiểu và có dân số.
+        Trả về:
+            Mỗi nước một dòng, các cột COT_KET_QUA, sắp theo usd_moi_nguoi giảm dần.
+        """
+        nam = self.tham_so["nam"]
+        loai = self._bang["la_nuoc_xuat_khau_chinh"].isin([True])
+        loai = loai | self._bang["ma_iso3_nuoc_nhap"].isin(self.nuoc_loai)
+        try:
+            trong_nam = self._bang["period"].between(f"{nam}-01-01", f"{nam}-12-01")
+        except TypeError:
+            # period dạng số (202401) không so được với chuỗi ngày: báo bằng lỗi của nhóm
+            raise DuLieuKhongHopLeError(
+                f"{type(self).__name__}: cột period phải là ngày, không phải số"
+            )
+        x = self._bang[trong_nam & ~loai]
+        bang = x.groupby("ma_iso3_nuoc_nhap", as_index=False).agg(
+            ten_nuoc_nhap=("ten_nuoc_nhap", "first"),
+            nhom_thu_nhap=("nhom_thu_nhap", "first"),
+            so_thang=("period", "nunique"),
+            nhap_usd=("primaryValue", "sum"),
+            dan_so=("dan_so", "first"),
+        )
+        bang["nhap_trieu_usd"] = bang["nhap_usd"] / TRIEU
+        du_dieu_kien = (
+            (bang["so_thang"] >= self.tham_so["so_thang_toi_thieu_trong_nam"])
+            & (bang["nhap_trieu_usd"] >= self.tham_so["nhap_khau_toi_thieu_trieu_usd"])
+            & ~bang["dan_so"].isna()
+        )
+        bang = bang[du_dieu_kien]
+        bang = bang.assign(usd_moi_nguoi=bang["nhap_usd"] / bang["dan_so"])
+        cac_phan = (
+            self.thi_phan_theo_nuoc("truoc"),
+            self.thi_phan_theo_nuoc("sau"),
+            self.don_gia_theo_nuoc(x),
+        )
+        for phan in cac_phan:
+            bang = bang.merge(phan, how="left", on="ma_iso3_nuoc_nhap", validate="one_to_one")
+        bang["phan_khuc_gia"] = self.phan_khuc_gia(
+            bang["don_gia_nhap_usd_tan"], self.tham_so["ranh_gioi_phan_khuc_gia_usd_tan"]
+        )
+        trung_chuyen = self.tham_so["diem_trung_chuyen"]
+        bang["la_diem_trung_chuyen"] = bang["ma_iso3_nuoc_nhap"].isin(trung_chuyen)
+        bang["cuong_do_cao"] = bang["usd_moi_nguoi"] >= self.tinh_nguong(bang)
+        # Nước không có số liệu giai đoạn sau có thị phần NaN nên không được chọn
+        thi_phan_thap = bang["thi_phan_sau"] < self.tham_so["thi_phan_thap_phan_tram"]
+        bang["thi_truong_tiem_nang"] = bang["cuong_do_cao"] & thi_phan_thap
+        bang = bang.sort_values("usd_moi_nguoi", ascending=False)
+        return bang[list(self.COT_KET_QUA)].reset_index(drop=True)
+
+    @property
+    def bang_cuong_do(self) -> pd.DataFrame:
+        """Bảng cường độ của các nước đủ điều kiện xét.
+        Trả về:
+            Bản sao của bảng do tinh_bang tính.
+        """
+        return self._bang_cuong_do.copy()
+
+    @property
+    def nguong(self) -> float:
+        """Ngưỡng cường độ cao đang dùng.
+        Trả về:
+            USD mỗi người; NaN khi không có nước nào đủ điều kiện.
+        """
+        return self.tinh_nguong(self._bang_cuong_do)
+
+    @property
+    def thi_truong_tiem_nang(self) -> pd.DataFrame:
+        """Các nước cường độ cao mà thị phần Việt Nam giai đoạn sau còn dưới ngưỡng.
+        Trả về:
+            Phần của bang_cuong_do, giữ thứ tự cường độ giảm dần.
+        """
+        bang = self._bang_cuong_do
+        return bang[bang["thi_truong_tiem_nang"]].reset_index(drop=True)
+
+    def __len__(self) -> int:
+        """Số nước đủ điều kiện xét cường độ."""
+        return len(self._bang_cuong_do)
+
+    def __repr__(self) -> str:
+        """Năm xét, số nước, ngưỡng và số thị trường tiềm năng, dùng khi ghi nhật ký."""
+        return (
+            f"{type(self).__name__}(năm {self.tham_so['nam']}, {len(self)} nước, "
+            f"ngưỡng {self.nguong:.2f}, {len(self.thi_truong_tiem_nang)} thị trường tiềm năng)"
+        )
+
+    def theo_nhom_thu_nhap(self) -> pd.DataFrame:
+        """Đếm nước và giá trị nhập của thị trường tiềm năng theo nhóm thu nhập.
+        Trả về:
+            Mỗi nhóm một dòng: nhom_thu_nhap, so_nuoc_xet, so_nuoc_tiem_nang,
+            nhap_tiem_nang_trieu_usd.
+        """
+        bang = self._bang_cuong_do
+        nhap = np.where(bang["thi_truong_tiem_nang"], bang["nhap_trieu_usd"], 0.0)
+        # dropna=False: nước không có nhóm thu nhập vẫn được đếm
+        nhom = bang.assign(nhap_tiem_nang=nhap)
+        nhom = nhom.groupby("nhom_thu_nhap", as_index=False, dropna=False)
+        return nhom.agg(
+            so_nuoc_xet=("ma_iso3_nuoc_nhap", "size"),
+            so_nuoc_tiem_nang=("thi_truong_tiem_nang", "sum"),
+            nhap_tiem_nang_trieu_usd=("nhap_tiem_nang", "sum"),
+        )
+
+    def do_nhay(
+        self,
+        cac_phan_vi: list[float],
+        cac_thi_phan_thap: list[float],
+        cac_muc_nhap: list[float],
+    ) -> pd.DataFrame:
+        """Đếm mỗi nước là thị trường tiềm năng ở bao nhiêu tổ hợp tham số.
+        Tham số:
+            cac_phan_vi: các giá trị thử của phan_vi_cuong_do_cao.
+            cac_thi_phan_thap: các giá trị thử của thi_phan_thap_phan_tram.
+            cac_muc_nhap: các giá trị thử của nhap_khau_toi_thieu_trieu_usd.
+        Trả về:
+            Bảng ma_iso3_nuoc_nhap, so_lan, ty_le (so_lan chia số tổ hợp), so_lan giảm dần.
+        Ngoại lệ:
+            CauHinhError: khi một danh sách không có giá trị nào.
+        """
+        so_to_hop = len(cac_phan_vi) * len(cac_thi_phan_thap) * len(cac_muc_nhap)
+        if so_to_hop == 0:
+            raise CauHinhError("do_nhay: mỗi danh sách tham số cần ít nhất một giá trị")
+        so_lan: dict[str, int] = {}
+        for phan_vi in cac_phan_vi:
+            for thi_phan in cac_thi_phan_thap:
+                for muc_nhap in cac_muc_nhap:
+                    tham_so = dict(self.tham_so)
+                    tham_so["phan_vi_cuong_do_cao"] = phan_vi
+                    tham_so["thi_phan_thap_phan_tram"] = thi_phan
+                    tham_so["nhap_khau_toi_thieu_trieu_usd"] = muc_nhap
+                    thu = CuongDoNhapKhau(
+                        self._bang, tham_so, self.ma_viet_nam, self.nuoc_loai, self.giai_doan
+                    )
+                    for ma in thu.thi_truong_tiem_nang["ma_iso3_nuoc_nhap"]:
+                        so_lan[ma] = so_lan.get(ma, 0) + 1
+        ket_qua = pd.DataFrame(
+            {"ma_iso3_nuoc_nhap": list(so_lan), "so_lan": list(so_lan.values())}
+        )
+        ket_qua["ty_le"] = ket_qua["so_lan"] / so_to_hop
+        ket_qua = ket_qua.sort_values(["so_lan", "ma_iso3_nuoc_nhap"], ascending=[False, True])
+        return ket_qua.reset_index(drop=True)
 
 
 # ======================================================================

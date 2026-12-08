@@ -109,6 +109,8 @@ cuong_do:                                        # Tham số Câu hỏi 2: tìm 
   so_thang_toi_thieu_trong_nam: 11               # Yêu cầu báo cáo ít nhất 11/12 tháng trong năm xét
   phan_vi_cuong_do_cao: 0.666667                 # Nhóm cường độ cao: top 1/3 trên cùng (phân vị 66,7%)
   thi_phan_thap_phan_tram: 5.0                   # Dư địa mở rộng: thị phần gạo Việt Nam giai đoạn sau < 5%
+  diem_trung_chuyen: [BEL, NLD, SGP, HKG]        # Nơi tái xuất nhiều: chỉ đánh dấu, không loại vì dữ liệu không tách phần tái xuất
+  ranh_gioi_phan_khuc_gia_usd_tan: [700, 1000]   # Nhóm chọn: đơn giá nhập dưới 700 là thấp, từ 1.000 là cao; HS 6 số không tách loại gạo
 
 do_nhay:                                         # Các mốc kiểm độ nhạy (notebook 4.0); mỗi người thêm dòng của bước mình
   ty_le_thang: [0.6, 0.7, 0.8, 0.9, 1.0]         # V14: ngưỡng tỷ lệ tháng báo cáo (chính: nguong.ty_le_thang_toi_thieu)
