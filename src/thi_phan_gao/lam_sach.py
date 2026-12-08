@@ -528,12 +528,16 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
     def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocChuanHoaDanhMuc":
         """Dựng đối tượng từ mục ``danh_muc`` trong ``cau_hinh.yaml``.
         Tham so: cau_hinh: Đối tượng cấu hình truy cập theo khóa.
-        Tra ve: Đối tượng ``BuocChuanHoaDanhMuc`` đã nạp đủ tham số."""
-        muc = cau_hinh["danh_muc"]
-        return cls(
-            ma_doi_tac_vung=muc["ma_doi_tac_vung"],
-            nhan_nguon_khac=muc["nhan_nguon_khac"],
-        )
+        Tra ve: Đối tượng ``BuocChuanHoaDanhMuc`` đã nạp đủ tham số.
+        Ngoai le: CauHinhError: Khi thiếu khóa cấu hình bắt buộc."""
+        try:
+            muc = cau_hinh["danh_muc"]
+            return cls(
+                ma_doi_tac_vung=muc["ma_doi_tac_vung"],
+                nhan_nguon_khac=muc["nhan_nguon_khac"],
+            )
+        except KeyError as loi:
+            raise CauHinhError(f"cau_hinh.yaml thiếu khóa {loi}") from loi
 
     def __repr__(self) -> str:
         """Trả về chuỗi biểu diễn dạng lời gọi khởi tạo."""
@@ -665,14 +669,18 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
     def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocGhepNguonPhu":
         """Dựng đối tượng từ mục ``du_lieu`` và ``nguong`` trong ``cau_hinh.yaml``.
         Tham so: cau_hinh: Đối tượng cấu hình truy cập theo khóa như từ điển.
-        Tra ve: Đối tượng ``BuocGhepNguonPhu`` đã nạp đủ tham số."""
-        dl = cau_hinh["du_lieu"]
-        nguong = cau_hinh["nguong"]
-        return cls(
-            ma_chinh=dl["ma_hs_thi_phan"],
-            ma_phu=dl["ma_hs_phu_thuoc"],
-            ty_so_xuat_nhap_toi_thieu=nguong["ty_so_xuat_nhap_toi_thieu"],
-        )
+        Tra ve: Đối tượng ``BuocGhepNguonPhu`` đã nạp đủ tham số.
+        Ngoai le: CauHinhError: Khi thiếu khóa cấu hình bắt buộc."""
+        try:
+            dl = cau_hinh["du_lieu"]
+            nguong = cau_hinh["nguong"]
+            return cls(
+                ma_chinh=dl["ma_hs_thi_phan"],
+                ma_phu=dl["ma_hs_phu_thuoc"],
+                ty_so_xuat_nhap_toi_thieu=nguong["ty_so_xuat_nhap_toi_thieu"],
+            )
+        except KeyError as loi:
+            raise CauHinhError(f"cau_hinh.yaml thiếu khóa {loi}") from loi
     
     def __repr__(self) -> str:
         """Trả về chuỗi biểu diễn đối tượng dạng lời gọi khởi tạo.
@@ -936,8 +944,14 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
 
         Tra ve:
             BuocHieuChinhKhoiLuong: Đối tượng đã nạp hệ số Tukey từ cấu hình.
+
+        Ngoai le:
+            CauHinhError: Khi thiếu khóa cấu hình bắt buộc.
         """
-        return cls(cau_hinh["nguong"]["he_so_tukey"])
+        try:
+            return cls(cau_hinh["nguong"]["he_so_tukey"])
+        except KeyError as loi:
+            raise CauHinhError(f"cau_hinh.yaml thiếu khóa {loi}") from loi
 
     @property
     def hang_rao(self) -> tuple[float, float] | None:

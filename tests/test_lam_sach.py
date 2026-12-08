@@ -1265,3 +1265,9 @@ def test_hieu_chinh_khoi_luong_thieu_cot():
     bang = bang_rong_hai_dong([1.0], [1.0], [False], [0.5]).drop(columns="he_so_xuat_nam")
     with pytest.raises(ThieuCotError):
         BuocHieuChinhKhoiLuong(1.5).ap_dung(bang)
+
+
+def test_tu_cau_hinh_thieu_khoa_bao_cau_hinh_error():
+    for lop in (BuocChuanHoaDanhMuc, BuocGhepNguonPhu, BuocHieuChinhKhoiLuong):
+        with pytest.raises(CauHinhError):
+            lop.tu_cau_hinh({})

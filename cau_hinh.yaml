@@ -86,8 +86,8 @@ giai_doan:
 
 nguong:
   ty_le_thang_toi_thieu: 0.8                     # Tối thiểu 80% số tháng báo cáo mỗi giai đoạn
-  nguong_basmati_usd_tan: 800                    # Tách gạo trắng thường (<800) và basmati (Otsu 1979)
-  nguong_basmati_do_nhay: [700, 800, 950, 1200]  # Mốc kiểm độ nhạy (950 & 1.200 là giá sàn basmati)
+  nguong_basmati_usd_tan: 800                    # Ngưỡng chọn làm tròn (800 USD/tấn; Otsu trên kl_100630_dung cho 756–782 USD/tấn)
+  nguong_basmati_do_nhay: [700, 730, 800, 950, 1200]  # Mốc kiểm độ nhạy (đồng bộ với do_nhay.nguong_basmati_usd_tan)
   nguong_phu_thuoc: 0.10                         # Phụ thuộc cao nếu nhập gạo trắng Ấn Độ >= 10%
   so_nuoc_toi_thieu: 5                           # Nhóm < 5 nước chỉ gắn cờ, không kết luận
   muc_tang_toi_thieu_diem: 1.0                   # Chỉ tính % giữ lại khi mức tăng >= 1 điểm %

@@ -103,6 +103,18 @@ def test_thi_truong_ep_kieu_chuoi_ngay_an_toan():
     assert cat.tong_nhap == pytest.approx(40.0)
 
 
+def test_thi_truong_period_dang_so_bao_loi():
+    bang = pd.DataFrame(
+        {
+            "period": [202101],
+            "nguon_cung": ["VNM"],
+            "primaryValue": [10.0],
+        }
+    )
+    with pytest.raises(DuLieuKhongHopLeError):
+        ThiTruongNhapKhau("PHL", bang, "VNM")
+
+
 def test_thi_truong_period_khong_hop_le_bao_loi():
     bang = pd.DataFrame(
         {
