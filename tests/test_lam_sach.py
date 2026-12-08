@@ -1,18 +1,657 @@
-"""Kiểm thử phần làm sạch của Huyền; chép vào ``tests/test_lam_sach.py`` khi gộp.
+"""Kiểm thử cho src/thi_phan_gao/lam_sach.py: khung làm sạch, bộ điều phối và các bước làm sạch."""
 
-Dữ liệu dựng ngay trong tệp (vài dòng, đáp số tính tay), không cần thư mục data/.
-"""
+import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 
+from thi_phan_gao import lam_sach, nap_du_lieu, thong_ke_lam_sach
+from thi_phan_gao.cau_hinh import CauHinh
 from thi_phan_gao.lam_sach import (
+    BaoCaoLamSach,
+    BoLamSach,
     BuocChuanHoaDanhMuc,
+    BuocChuyenKieu,
     BuocGhepNguonPhu,
+    BuocGiuDongTong,
     BuocHieuChinhKhoiLuong,
+    BuocLapLuoiThang,
 )
-from thi_phan_gao.lop_co_so import BangRongError, KhoaTrungError, ThieuCotError
+from thi_phan_gao.lop_co_so import (
+    BangRongError,
+    BuocLamSach,
+    CauHinhError,
+    CotToanThieuError,
+    DuLieuKhongHopLeError,
+    KhoaTrungError,
+    ThieuCotError,
+)
+
+
+@pytest.fixture
+def bang_comtrade_v08() -> pd.DataFrame:
+    """Đọc một tệp mẫu V05 có các trường đầu vào của V08."""
+    tep = (
+        Path(__file__).parent
+        / "du_lieu_mau/data/raw/un_comtrade/1006_nhap_day_du/202306.json"
+    )
+    return pd.DataFrame(json.loads(tep.read_text(encoding="utf-8"))["data"])
+
+
+def test_lam_sach_bang_rong() -> None:
+    with pytest.raises(BangRongError, match="không có dòng"):
+        lam_sach(pd.DataFrame())
+
+
+def test_lam_sach_thieu_cot_bat_buoc(bang_comtrade_v08: pd.DataFrame) -> None:
+    with pytest.raises(ThieuCotError, match="period"):
+        lam_sach(bang_comtrade_v08.drop(columns="period"))
+
+
+def test_lam_sach_cot_bat_buoc_toan_thieu(bang_comtrade_v08: pd.DataFrame) -> None:
+    with pytest.raises(CotToanThieuError, match="primaryValue"):
+        lam_sach(bang_comtrade_v08.assign(primaryValue=pd.NA))
+
+
+def test_lam_sach_cho_phep_khoi_luong_toan_thieu(bang_comtrade_v08: pd.DataFrame) -> None:
+    truoc = bang_comtrade_v08.assign(netWgt=pd.NA)
+    sau = lam_sach(truoc)
+
+    pd.testing.assert_frame_equal(sau, truoc)
+    pd.testing.assert_frame_equal(lam_sach(truoc), sau)
+    assert sau is not truoc
+
+
+def test_bo_lam_sach_bao_loi_ten_cot_trung() -> None:
+    bang = pd.DataFrame([[1, 2]], columns=["period", "period"])
+
+    with pytest.raises(DuLieuKhongHopLeError, match="tên cột bị trùng"):
+        BoLamSach(cot_bat_buoc=("period",)).ap_dung(bang)
+
+
+def test_buoc_lam_sach_bat_buoc_co_ten() -> None:
+    class BuocThieuTen(BuocLamSach):
+        def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
+            return bang
+
+    with pytest.raises(TypeError, match="ten"):
+        BuocThieuTen() # type: ignore[abstract]
+
+
+def test_buoc_lam_sach_kiem_tra_cot_va_gia_tri_rieng() -> None:
+    class BuocKiemCot(BuocLamSach):
+        @property
+        def ten(self) -> str:
+            return "kiem_cot"
+
+        def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
+            self.kiem_tra_cot(bang, ("netWgt",), cot_can_gia_tri=("primaryValue",))
+            return bang
+
+    buoc = BuocKiemCot()
+    bang = pd.DataFrame({"netWgt": [pd.NA], "primaryValue": [0]})
+
+    buoc.kiem_tra_cot(bang, ("netWgt",))
+    pd.testing.assert_frame_equal(buoc.ap_dung(bang), bang)
+    with pytest.raises(ThieuCotError, match="netWgt"):
+        buoc.ap_dung(bang.drop(columns="netWgt"))
+    with pytest.raises(ThieuCotError, match="primaryValue"):
+        buoc.ap_dung(bang.drop(columns="primaryValue"))
+    with pytest.raises(CotToanThieuError, match="primaryValue"):
+        buoc.ap_dung(bang.assign(primaryValue=pd.NA))
+
+
+@pytest.mark.parametrize(("ket_qua", "kieu"), [(None, "NoneType"), ([], "list")])
+def test_bo_lam_sach_bao_ten_buoc_tra_sai_kieu(ket_qua: object, kieu: str) -> None:
+    class BuocSaiKieu(BuocLamSach):
+        @property
+        def ten(self) -> str:
+            return "tra_sai_kieu"
+
+        def ap_dung(self, bang: pd.DataFrame) -> object:
+            return ket_qua
+
+    bo = BoLamSach([BuocSaiKieu()])
+    with pytest.raises(DuLieuKhongHopLeError, match=f"tra_sai_kieu.*DataFrame.*{kieu}"):
+        bo.ap_dung(pd.DataFrame({"period": [202301]}))
+
+
+def test_bo_lam_sach_chay_tuan_tu_va_tong_hop_so_dem() -> None:
+    class BuocDoiKy(BuocLamSach):
+        @property
+        def ten(self) -> str:
+            return "doi_ky"
+
+        def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
+            bang["period"] = pd.to_datetime(bang["period"], format="%Y%m")
+            return self.ghi_thong_ke(bang, kieu_sai=len(bang))
+
+    class BuocChonNam(BuocLamSach):
+        @property
+        def ten(self) -> str:
+            return "chon_nam"
+
+        def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
+            return bang.loc[bang["period"].dt.year == 2023].copy()
+
+    truoc = pd.DataFrame({"period": ["202301", "202401"]})
+    bo = BoLamSach([BuocDoiKy(), BuocChonNam()], cot_bat_buoc=("period",))
+
+    sau = bo.ap_dung(truoc)
+
+    assert sau["period"].tolist() == [pd.Timestamp("2023-01-01")]
+    assert thong_ke_lam_sach(truoc, sau) == {
+        "gia_tri_thieu": 0,
+        "ban_ghi_trung": 0,
+        "kieu_sai": 2,
+        "danh_muc_chuan_hoa": 0,
+    }
+    pd.testing.assert_frame_equal(truoc, pd.DataFrame({"period": ["202301", "202401"]}))
+    pd.testing.assert_frame_equal(bo.ap_dung(truoc), sau)
+    assert bo.ap_dung(truoc).attrs == sau.attrs
+    assert not truoc.attrs
+
+
+def test_thong_ke_lam_sach_co_du_bon_khoa_khi_chua_co_buoc_bao_so() -> None:
+    truoc = pd.DataFrame({"period": [202301]})
+    sau = BoLamSach().ap_dung(truoc)
+
+    assert thong_ke_lam_sach(truoc, sau) == {
+        "gia_tri_thieu": 0,
+        "ban_ghi_trung": 0,
+        "kieu_sai": 0,
+        "danh_muc_chuan_hoa": 0,
+    }
+
+
+def test_bao_cao_lam_sach_tra_ban_sao_thong_ke() -> None:
+    bang = pd.DataFrame({"period": [202301]})
+    bao_cao = BaoCaoLamSach(bang, BuocLamSach.ghi_thong_ke(bang.copy(), kieu_sai=1))
+
+    thong_ke = bao_cao.thong_ke
+    thong_ke["kieu_sai"] = 9
+
+    assert bao_cao.thong_ke["kieu_sai"] == 1
+
+
+# ---------------------------------------------------------------- BuocGiuDongTong
+
+GOC_KHO = Path(__file__).resolve().parents[1]
+MAU = Path(__file__).resolve().parent / "du_lieu_mau"
+CAU_HINH_TEP = GOC_KHO / "cau_hinh.yaml"
+
+
+def tao_buoc_giu_dong_tong() -> BuocGiuDongTong:
+    """Bước giữ dòng gộp với mã "tổng" của Comtrade, đối tác World mã 0 và sai số 1%."""
+    return BuocGiuDongTong("C00", 0, 0, 0, 0.01)
+
+
+def dong_nhap(doi_tac: int, gia_tri: float, thu_tuc: str = "C00", van_tai: int = 0) -> dict:
+    """Một dòng Indonesia (360) nhập mã 1006 tháng 05/2023, đủ các cột BuocGiuDongTong cần."""
+    return {
+        "flowCode": "M",
+        "cmdCode": "1006",
+        "period": "202305",
+        "reporterCode": 360,
+        "partnerCode": doi_tac,
+        "customsCode": thu_tuc,
+        "motCode": van_tai,
+        "partner2Code": 0,
+        "primaryValue": float(gia_tri),
+    }
+
+
+@pytest.fixture
+def bang_hai_muc():
+    # Indonesia mua của Việt Nam (704) 100 và Thái Lan (764) 50, nên dòng World (0) là 150
+    return pd.DataFrame(
+        [
+            dong_nhap(0, 150),  # 0: dòng gộp World
+            dong_nhap(0, 100, thu_tuc="C01"),  # 1, 2: World chia theo thủ tục
+            dong_nhap(0, 50, thu_tuc="C02"),
+            dong_nhap(704, 100),  # 3: dòng gộp Việt Nam
+            dong_nhap(704, 60, van_tai=1000),  # 4, 5: Việt Nam chia theo vận tải
+            dong_nhap(704, 40, van_tai=2000),
+            dong_nhap(704, 60, thu_tuc="C01", van_tai=1000),  # 6, 7: chia theo thủ tục và vận tải
+            dong_nhap(704, 40, thu_tuc="C01", van_tai=2000),
+            dong_nhap(764, 50),  # 8: dòng gộp Thái Lan
+        ]
+    )
+
+
+def test_giu_dong_tong_chi_giu_dong_gop_cua_doi_tac(bang_hai_muc):
+    sau = tao_buoc_giu_dong_tong().ap_dung(bang_hai_muc)
+    assert list(sau["partnerCode"]) == [704, 764]
+    assert list(sau.index) == [0, 1]
+    # cộng mọi dòng thì ra 650; chỉ giữ dòng gộp thì bằng đúng dòng World
+    assert bang_hai_muc["primaryValue"].sum() == 650
+    assert sau["primaryValue"].sum() == 150
+
+
+def test_giu_dong_tong_dem_ban_ghi_trung_qua_bo_lam_sach(bang_hai_muc):
+    buoc = tao_buoc_giu_dong_tong()
+    sau = BoLamSach([buoc]).ap_dung(bang_hai_muc)
+    assert thong_ke_lam_sach(bang_hai_muc, sau) == {
+        "gia_tri_thieu": 0,
+        "ban_ghi_trung": 7,
+        "kieu_sai": 0,
+        "danh_muc_chuan_hoa": 0,
+    }
+    # ba bộ chia nhỏ: World theo thủ tục, Việt Nam theo vận tải, Việt Nam theo thủ tục và vận tải
+    assert buoc.doi_chieu == {
+        "dong_vao": 9,
+        "dong_chia_nho": 6,
+        "dong_world": 1,
+        "dong_ra": 2,
+        "bo_chia_nho": 3,
+        "bo_chia_nho_lech": 0,
+        "bo_thieu_dong_gop": 0,
+        "bo_world": 1,
+        "bo_world_lech": 0,
+        "bo_world_thieu_doi_tac": 0,
+    }
+
+
+def test_giu_dong_tong_khong_sua_dau_vao(bang_hai_muc):
+    truoc = bang_hai_muc.copy()
+    tao_buoc_giu_dong_tong().ap_dung(bang_hai_muc)
+    pd.testing.assert_frame_equal(bang_hai_muc, truoc)
+    assert not bang_hai_muc.attrs
+
+
+def test_giu_dong_tong_dem_bo_lech_va_ghi_nhat_ky(bang_hai_muc, caplog):
+    bang_hai_muc.loc[5, "primaryValue"] = 70  # Việt Nam chia theo vận tải: 60 + 70 khác 100
+    bang_hai_muc.loc[8, "primaryValue"] = 80  # tổng đối tác 100 + 80 khác World 150
+    buoc = tao_buoc_giu_dong_tong()
+    sau = buoc.ap_dung(bang_hai_muc)
+    assert buoc.doi_chieu["bo_chia_nho_lech"] == 1 and buoc.doi_chieu["bo_world_lech"] == 1
+    assert "lệch dòng gộp" in caplog.text and "lệch dòng World" in caplog.text
+    # lệch chỉ được ghi lại, dòng gộp vẫn được giữ
+    assert list(sau["primaryValue"]) == [100, 80]
+
+
+def test_giu_dong_tong_lech_trong_sai_so_khong_tinh(bang_hai_muc):
+    bang_hai_muc.loc[5, "primaryValue"] = 40.5  # lệch 0,5%, dưới sai số 1%
+    buoc = tao_buoc_giu_dong_tong()
+    buoc.ap_dung(bang_hai_muc)
+    assert buoc.doi_chieu["bo_chia_nho_lech"] == 0
+
+
+def test_giu_dong_tong_dem_bo_thieu_dong_gop(bang_hai_muc, caplog):
+    buoc = tao_buoc_giu_dong_tong()
+    sau = buoc.ap_dung(bang_hai_muc.drop(index=3))  # bỏ dòng gộp Việt Nam
+    assert buoc.doi_chieu["bo_thieu_dong_gop"] == 2
+    assert list(sau["partnerCode"]) == [764]
+    assert "không có dòng gộp" in caplog.text
+
+
+def test_giu_dong_tong_doi_chieu_ca_dong_trong_ma_doi_tac(bang_hai_muc):
+    # dòng 4, 5 trống mã đối tác: vẫn vào phép đối chiếu và không khớp dòng gộp nào
+    bang = bang_hai_muc.assign(partnerCode=[0, 0, 0, 704, None, None, 704, 704, 764])
+    buoc = tao_buoc_giu_dong_tong()
+    buoc.ap_dung(bang)
+    assert buoc.doi_chieu["bo_chia_nho"] == 3 and buoc.doi_chieu["bo_thieu_dong_gop"] == 1
+
+
+def test_giu_dong_tong_dem_bo_world_thieu_doi_tac(bang_hai_muc, caplog):
+    bang_hai_muc.loc[[0, 1, 2], "period"] = "202306"  # tháng 06 chỉ có dòng World
+    buoc = tao_buoc_giu_dong_tong()
+    buoc.ap_dung(bang_hai_muc)
+    assert buoc.doi_chieu["bo_world_thieu_doi_tac"] == 1
+    assert "không có dòng đối tác cụ thể" in caplog.text
+
+
+def test_giu_dong_tong_trung_khoa_bao_loi(bang_hai_muc):
+    bang = bang_hai_muc.loc[[3, 3, 8]]  # dòng gộp Việt Nam lặp hai lần
+    with pytest.raises(KhoaTrungError, match="trùng khóa"):
+        tao_buoc_giu_dong_tong().ap_dung(bang)
+
+
+def test_giu_dong_tong_thieu_cot_bao_loi(bang_hai_muc):
+    with pytest.raises(ThieuCotError, match="motCode"):
+        tao_buoc_giu_dong_tong().ap_dung(bang_hai_muc.drop(columns="motCode"))
+
+
+def test_giu_dong_tong_bang_rong_bao_loi(bang_hai_muc):
+    with pytest.raises(BangRongError):
+        tao_buoc_giu_dong_tong().ap_dung(bang_hai_muc.head(0))
+
+
+def test_giu_dong_tong_ma_tong_sai_kieu_bao_loi(bang_hai_muc):
+    # motCode đọc thành chuỗi "0" thì không dòng nào khớp mã tổng 0
+    bang = bang_hai_muc.assign(motCode="0")
+    with pytest.raises(BangRongError, match="không còn dòng gộp"):
+        tao_buoc_giu_dong_tong().ap_dung(bang)
+
+
+def test_giu_dong_tong_tu_cau_hinh_doc_dung_khoa():
+    cau_hinh = CauHinh.tu_tep(CAU_HINH_TEP)
+    buoc = BuocGiuDongTong.tu_cau_hinh(cau_hinh)
+    du_lieu = cau_hinh["du_lieu"]
+    assert buoc.ma_thu_tuc_tong == du_lieu["ma_thu_tuc_tong"]
+    assert buoc.ma_van_tai_tong == du_lieu["ma_van_tai_tong"]
+    assert buoc.ma_nuoc_gui_tong == du_lieu["ma_nuoc_gui_tong"]
+    assert buoc.ma_doi_tac_world == du_lieu["ma_doi_tac_world"]
+    assert buoc.sai_so == cau_hinh["nguong"]["sai_so_tong_doi_tac"]
+
+
+def test_giu_dong_tong_tu_cau_hinh_thieu_khoa_bao_loi():
+    cau_hinh = CauHinh.tu_tep(CAU_HINH_TEP)
+    del cau_hinh["du_lieu"]["ma_doi_tac_world"]
+    with pytest.raises(CauHinhError, match="ma_doi_tac_world"):
+        BuocGiuDongTong.tu_cau_hinh(cau_hinh)
+
+
+def test_giu_dong_tong_repr_ghi_du_tham_so():
+    assert repr(tao_buoc_giu_dong_tong()) == "BuocGiuDongTong('C00', 0, 0, 0, 0.01)"
+
+
+def test_giu_dong_tong_tren_du_lieu_mau():
+    buoc = BuocGiuDongTong.tu_cau_hinh(CauHinh.tu_tep(CAU_HINH_TEP))
+    sau = buoc.ap_dung(nap_du_lieu(MAU))
+    # đếm thẳng trong các tệp JSON mẫu: dòng gộp có đối tác khác World
+    so_dong_gop = sum(
+        d["customsCode"] == "C00"
+        and d["motCode"] == 0
+        and d["partner2Code"] == 0
+        and d["partnerCode"] != 0
+        for tep in (MAU / "data/raw/un_comtrade").glob("*/*.json")
+        for d in json.loads(tep.read_bytes())["data"]
+    )
+    khoa = ["flowCode", "cmdCode", "period", "reporterCode", "partnerCode"]
+    assert len(sau) == so_dong_gop and not sau.duplicated(khoa).any()
+    assert buoc.doi_chieu["bo_chia_nho_lech"] == 0 and buoc.doi_chieu["bo_world_lech"] == 0
+
+
+def test_chuyen_kieu_chuan_hoa_va_dem_o() -> None:
+    cau_hinh = CauHinh.tu_tep(CAU_HINH_TEP)
+    buoc = BuocChuyenKieu.tu_cau_hinh(cau_hinh)
+    truoc = pd.DataFrame(
+        {
+            "period": [202305, "202307", 202307.0, "202307"],
+            "reporterCode": [36, "036", 36.0, "036"],
+            "partnerCode": ["4", None, "704", "764"],
+            "netWgt": ["100", 0, 50, None],
+            "qty": [110, 20, 0, "sai"],
+            "qtyUnitCode": [8, "8", -1, None],
+            "primaryValue": [100, 200, 300, 400],
+            "isNetWgtEstimated": [False, True, False, False],
+        },
+        index=[11, 22, 33, 44],
+    )
+    ban_sao = truoc.copy(deep=True)
+    bo = BoLamSach([buoc])
+    sau = bo.ap_dung(truoc)
+
+    pd.testing.assert_frame_equal(truoc, ban_sao)
+    assert not truoc.attrs
+    assert sau.index.equals(truoc.index)
+    assert sau["period"].dt.day.eq(1).all()
+    assert sau["thang"].tolist() == [pd.Period(thang) for thang in ["2023-05"] + ["2023-07"] * 3]
+    assert sau["reporterCode"].tolist() == ["036"] * 4
+    assert sau.at[11, "partnerCode"] == "004" and pd.isna(sau.at[22, "partnerCode"])
+    assert pd.isna(sau.at[22, "netWgt"])
+    assert sau.at[33, "netWgt"] == 50 and pd.isna(sau.at[33, "qtyUnitCode"])
+    assert pd.isna(sau.at[44, "qty"])
+    assert not sau.at[11, "co_lech_so_luong"]
+    assert sau.loc[[22, 33, 44], "co_lech_so_luong"].isna().all()
+    pd.testing.assert_series_equal(sau["primaryValue"], truoc["primaryValue"])
+    pd.testing.assert_series_equal(sau["isNetWgtEstimated"], truoc["isNetWgtEstimated"])
+    # 4 kỳ, 2 mã nước báo cáo, 1 mã đối tác, 1 kg dạng chuỗi, 1 qty sai và 1 mã đơn vị dạng chuỗi.
+    assert thong_ke_lam_sach(truoc, sau) == {
+        "gia_tri_thieu": 2,  # Một netWgt bằng 0 và một qtyUnitCode bằng -1.
+        "ban_ghi_trung": 0,
+        "kieu_sai": 10,
+        "danh_muc_chuan_hoa": 0,
+    }
+    chay_lai = bo.ap_dung(sau)
+    pd.testing.assert_frame_equal(chay_lai, sau)
+    assert thong_ke_lam_sach(sau, chay_lai) == dict.fromkeys(BaoCaoLamSach.KHOA, 0)
+
+
+def test_chuyen_kieu_chi_so_sanh_luong_co_don_vi_kg() -> None:
+    buoc = BuocChuyenKieu.tu_cau_hinh(CauHinh.tu_tep(CAU_HINH_TEP))
+    bang = pd.DataFrame(
+        {
+            "period": "202305",
+            "reporterCode": 36,
+            "partnerCode": 704,
+            "netWgt": [100, 100, 100, 100, 100, -10, float("inf")],
+            "qty": [90, 110, 111, 1, 0, 120, 120],
+            "qtyUnitCode": [8, 8, 8, 7, 8, 8, 8],
+        }
+    )
+    sau = buoc.ap_dung(bang)
+    mong_doi = pd.Series(
+        [False, False, True, pd.NA, pd.NA, pd.NA, pd.NA],
+        dtype="boolean",
+        name="co_lech_so_luong",
+    )
+    pd.testing.assert_series_equal(sau["co_lech_so_luong"], mong_doi)
+    assert sau["qtyUnitCode"].iloc[3] == 7
+    assert sau["netWgt"].iloc[5:].isna().all()
+
+
+@pytest.mark.parametrize(("cot", "gia_tri"), [("period", "202313"), ("partnerCode", "70A")])
+def test_chuyen_kieu_bao_loi_khoa_sai_dinh_dang(cot: str, gia_tri: str) -> None:
+    buoc = BuocChuyenKieu.tu_cau_hinh(CauHinh.tu_tep(CAU_HINH_TEP))
+    bang = pd.DataFrame([dong_nhap(704, 100)]).assign(netWgt=100, qty=100, qtyUnitCode=8)
+    with pytest.raises(DuLieuKhongHopLeError, match=cot):
+        buoc.ap_dung(bang.assign(**{cot: gia_tri}))
+
+
+def test_chuyen_kieu_noi_v10_va_v12_tren_du_lieu_mau() -> None:
+    cau_hinh = CauHinh.tu_tep(CAU_HINH_TEP)
+    buoc_v10 = BuocGiuDongTong.tu_cau_hinh(cau_hinh)
+    buoc_v11 = BuocChuyenKieu.tu_cau_hinh(cau_hinh)
+    truoc = nap_du_lieu(MAU)
+    sau_v10 = buoc_v10.ap_dung(truoc)
+    sau_v11 = BoLamSach.tu_cau_hinh(cau_hinh, [buoc_v10, buoc_v11]).ap_dung(truoc)
+    so_dem = thong_ke_lam_sach(truoc, sau_v11)
+
+    assert len(sau_v11) == len(sau_v10)
+    assert so_dem["ban_ghi_trung"] == len(truoc) - len(sau_v10)
+    assert so_dem["kieu_sai"] == 3 * len(sau_v10)
+    assert so_dem["gia_tri_thieu"] == int(
+        sau_v10["netWgt"].eq(0).sum() + sau_v10["qtyUnitCode"].eq(-1).sum()
+    )
+    assert sau_v11["period"].dt.day.eq(1).all()
+    pd.testing.assert_series_equal(sau_v11["ma_iso3_nuoc_nhap"], sau_v10["ma_iso3_nuoc_nhap"])
+    pd.testing.assert_series_equal(sau_v11["ma_iso3_nuoc_ban"], sau_v10["ma_iso3_nuoc_ban"])
+    pd.testing.assert_series_equal(sau_v11["giai_doan"], sau_v10["giai_doan"])
+
+    danh_muc = BuocChuanHoaDanhMuc.tu_cau_hinh(cau_hinh).ap_dung(sau_v11)
+    bang_rong = BuocGhepNguonPhu.tu_cau_hinh(cau_hinh).ap_dung(danh_muc)
+    nhap_hs_chinh = sau_v11["flowCode"].eq("M") & sau_v11["cmdCode"].eq("1006")
+    assert len(bang_rong) == int(nhap_hs_chinh.sum())
+    assert {"period", "thang", "co_lech_so_luong"} <= set(bang_rong.columns)
+# ---------------------------------------------------------------- BuocLapLuoiThang (V14)
+
+GIAI_DOAN_V14 = {"truoc": ["2023-01", "2023-03"], "sau": ["2023-04", "2023-06"]}
+
+
+def tao_buoc_lap_luoi(ty_le_thang: float = 0.8) -> BuocLapLuoiThang:
+    """Lưới 6 tháng 01–06/2023, hai giai đoạn ba tháng, ngưỡng thị phần bán 3%, xuất/nhập 1."""
+    return BuocLapLuoiThang(
+        "2023-01", "2023-06", GIAI_DOAN_V14, ["truoc", "sau"], ty_le_thang, 0.03, 1.0
+    )
+
+
+def dong_rong(thang: int, nhap: str, ban: str, gia_tri: float, tu_khai: float) -> dict:
+    """Một dòng của bảng rộng sau V13: nước nhap mua của nước ban trong tháng thang/2023."""
+    return {
+        "period": pd.Timestamp(f"2023-{thang:02d}-01"),
+        "ma_iso3_nuoc_nhap": nhap,
+        "ma_iso3_nuoc_ban": ban,
+        "primaryValue": float(gia_tri),
+        "nhom_thu_nhap": {"PHL": "LMC", "MYS": "UMC", "IND": "LMC", "THA": "UMC"}[nhap],
+        "giai_doan": "truoc" if thang <= 3 else "sau",
+        "xuat_chia_nhap": tu_khai,
+    }
+
+
+@pytest.fixture
+def bang_luoi():
+    """Bốn nước nhập trong 6 tháng; tổng giá trị 2262.
+
+    PHL mua VNM 100, THA 50, IND 200 mỗi tháng (đủ 6 tháng); MYS mua VNM 30 trong 5 tháng
+    (thiếu 06/2023); IND mua THA 1 mỗi tháng và tự khai xuất/nhập 5,0; THA mua VNM 1 mỗi tháng
+    và không tự khai xuất khẩu (NaN). Thị phần bán: IND 1200/2262, THA 306/2262, VNM 756/2262.
+    """
+    dong = []
+    for thang in range(1, 7):
+        dong += [
+            dong_rong(thang, "PHL", "VNM", 100, 0.0),
+            dong_rong(thang, "PHL", "THA", 50, 0.0),
+            dong_rong(thang, "PHL", "IND", 200, 0.0),
+            dong_rong(thang, "IND", "THA", 1, 5.0),
+            dong_rong(thang, "THA", "VNM", 1, float("nan")),
+        ]
+        if thang <= 5:
+            dong.append(dong_rong(thang, "MYS", "VNM", 30, 0.0))
+    return pd.DataFrame(dong)
+
+
+def theo_nuoc_v14(bang: pd.DataFrame, cot: str) -> dict:
+    """Giá trị của một cột theo nước nhập (mỗi nước một giá trị)."""
+    return bang.groupby("ma_iso3_nuoc_nhap")[cot].first().to_dict()
+
+
+def test_lap_luoi_thang_them_dong_thang_khong_bao_cao_de_trong(bang_luoi):
+    sau = tao_buoc_lap_luoi().ap_dung(bang_luoi)
+    assert len(sau) == len(bang_luoi) + 1  # 4 nước x 6 tháng, chỉ MYS thiếu 06/2023
+    trong = sau[~sau["thang_co_bao_cao"]]
+    assert len(trong) == 1
+    dong = trong.iloc[0]
+    assert dong["ma_iso3_nuoc_nhap"] == "MYS" and dong["period"] == pd.Timestamp("2023-06-01")
+    assert pd.isna(dong["primaryValue"]) and pd.isna(dong["ma_iso3_nuoc_ban"])  # không điền 0
+    assert dong["nhom_thu_nhap"] == "UMC" and dong["giai_doan"] == "sau"
+
+
+def test_lap_luoi_thang_ty_le_thang_khop_tinh_tay(bang_luoi):
+    sau = tao_buoc_lap_luoi().ap_dung(bang_luoi)
+    assert theo_nuoc_v14(sau, "ty_le_thang_truoc")["MYS"] == 1.0
+    assert theo_nuoc_v14(sau, "ty_le_thang_sau")["MYS"] == pytest.approx(2 / 3)
+    assert theo_nuoc_v14(sau, "ty_le_thang_sau")["PHL"] == 1.0
+
+
+def test_lap_luoi_thang_chon_mau_va_trang_thai(bang_luoi):
+    buoc = tao_buoc_lap_luoi()
+    sau = buoc.ap_dung(bang_luoi)
+    assert theo_nuoc_v14(sau, "trang_thai_bao_cao") == {
+        "IND": "xuat_khau_chinh",
+        "MYS": "thieu_thang",
+        "PHL": "vao_mau",
+        "THA": "xuat_khau_chinh",
+    }
+    assert theo_nuoc_v14(sau, "nuoc_trong_mau") == {
+        "IND": False, "MYS": False, "PHL": True, "THA": False
+    }
+    assert buoc.ds_nuoc_xuat_khau_chinh == ["IND", "THA"]
+
+
+def test_lap_luoi_thang_thieu_mot_thang_van_vao_mau_khi_tren_nguong(bang_luoi):
+    # MYS có 2/3 tháng ở giai đoạn sau: ngưỡng 0.6 thì vẫn vào mẫu, như Philippines thiếu 10/2025
+    sau = tao_buoc_lap_luoi(ty_le_thang=0.6).ap_dung(bang_luoi)
+    assert theo_nuoc_v14(sau, "trang_thai_bao_cao")["MYS"] == "vao_mau"
+
+
+def test_lap_luoi_thang_thi_phan_ban_khop_tinh_tay(bang_luoi):
+    sau = tao_buoc_lap_luoi().ap_dung(bang_luoi)
+    thi_phan = theo_nuoc_v14(sau, "thi_phan_ban")
+    assert thi_phan["IND"] == pytest.approx(1200 / 2262)
+    assert thi_phan["THA"] == pytest.approx(306 / 2262)
+    assert thi_phan["PHL"] == 0.0
+
+
+def test_lap_luoi_thang_xuat_khau_chinh_dung_so_guong_khi_khong_tu_khai(bang_luoi):
+    # THA không tự khai xuất khẩu: các nước khác khai nhập từ THA 306, THA nhập 6 → 51 lần
+    sau = tao_buoc_lap_luoi().ap_dung(bang_luoi)
+    assert theo_nuoc_v14(sau, "ban_chia_nhap")["THA"] == pytest.approx(51.0)
+    assert theo_nuoc_v14(sau, "la_nuoc_xuat_khau_chinh")["THA"]
+
+
+def test_lap_luoi_thang_so_tu_khai_uu_tien_hon_so_guong(bang_luoi):
+    bang = bang_luoi.copy()
+    bang.loc[bang["ma_iso3_nuoc_nhap"] == "THA", "xuat_chia_nhap"] = 0.5
+    sau = tao_buoc_lap_luoi().ap_dung(bang)
+    assert not theo_nuoc_v14(sau, "la_nuoc_xuat_khau_chinh")["THA"]
+
+
+def test_lap_luoi_thang_dem_gia_tri_thieu_qua_bo_lam_sach(bang_luoi):
+    sau = BoLamSach([tao_buoc_lap_luoi()]).ap_dung(bang_luoi)
+    assert thong_ke_lam_sach(bang_luoi, sau) == {
+        "gia_tri_thieu": 1,
+        "ban_ghi_trung": 0,
+        "kieu_sai": 0,
+        "danh_muc_chuan_hoa": 0,
+    }
+
+
+def test_lap_luoi_thang_khong_sua_dau_vao(bang_luoi):
+    truoc = bang_luoi.copy()
+    buoc = tao_buoc_lap_luoi()
+    sau = buoc.ap_dung(bang_luoi)
+    pd.testing.assert_frame_equal(bang_luoi, truoc)
+    assert not bang_luoi.attrs
+    pd.testing.assert_frame_equal(buoc.ap_dung(bang_luoi), sau)
+
+
+def test_lap_luoi_thang_ky_so_nguyen_giu_kieu(bang_luoi):
+    bang = bang_luoi.assign(period=bang_luoi["period"].dt.strftime("%Y%m").astype(int))
+    sau = tao_buoc_lap_luoi().ap_dung(bang)
+    assert sau.loc[~sau["thang_co_bao_cao"], "period"].tolist() == [202306]
+
+
+def test_lap_luoi_thang_bang_rong_bao_loi(bang_luoi):
+    with pytest.raises(BangRongError):
+        tao_buoc_lap_luoi().ap_dung(bang_luoi.head(0))
+
+
+def test_lap_luoi_thang_thieu_cot_bao_loi(bang_luoi):
+    with pytest.raises(ThieuCotError, match="ma_iso3_nuoc_ban"):
+        tao_buoc_lap_luoi().ap_dung(bang_luoi.drop(columns="ma_iso3_nuoc_ban"))
+
+
+def test_lap_luoi_thang_cot_nuoc_nhap_toan_thieu_bao_loi(bang_luoi):
+    with pytest.raises(CotToanThieuError, match="ma_iso3_nuoc_nhap"):
+        tao_buoc_lap_luoi().ap_dung(bang_luoi.assign(ma_iso3_nuoc_nhap=None))
+
+
+def test_lap_luoi_thang_ky_khong_doc_duoc_bao_loi(bang_luoi):
+    bang = bang_luoi.assign(period="thang_sai")
+    with pytest.raises(DuLieuKhongHopLeError, match="không đọc được"):
+        tao_buoc_lap_luoi().ap_dung(bang)
+
+
+def test_lap_luoi_thang_giai_doan_xet_khong_co_bao_loi():
+    with pytest.raises(CauHinhError, match="giua"):
+        BuocLapLuoiThang("2023-01", "2023-06", GIAI_DOAN_V14, ["giua"], 0.8, 0.03, 1.0)
+
+
+def test_lap_luoi_thang_tu_cau_hinh_doc_dung_khoa():
+    cau_hinh = CauHinh.tu_tep(CAU_HINH_TEP)
+    buoc = BuocLapLuoiThang.tu_cau_hinh(cau_hinh)
+    comtrade = cau_hinh["nguon"]["un_comtrade"]
+    so_nam = comtrade["den_nam"] - comtrade["tu_nam"] + 1
+    assert len(buoc.cac_thang) == 12 * so_nam
+    assert list(buoc.giai_doan) == cau_hinh["luoi_thang"]["giai_doan_xet"]
+    assert buoc.ty_le_thang_toi_thieu == cau_hinh["nguong"]["ty_le_thang_toi_thieu"]
+    assert buoc.thi_phan_ban_toi_thieu == cau_hinh["nguong"]["thi_phan_ban_toi_thieu"]
+    assert cau_hinh["nguong"]["ty_le_thang_toi_thieu"] in cau_hinh["do_nhay"]["ty_le_thang"]
+
+
+def test_lap_luoi_thang_tu_cau_hinh_thieu_khoa_bao_loi():
+    cau_hinh = CauHinh.tu_tep(CAU_HINH_TEP)
+    del cau_hinh["luoi_thang"]["giai_doan_xet"]
+    with pytest.raises(CauHinhError, match="giai_doan_xet"):
+        BuocLapLuoiThang.tu_cau_hinh(cau_hinh)
+
+
+# ---------------- V12, V13 (Huyền)
+# Dữ liệu dựng ngay trong tệp (vài dòng, đáp số tính tay), không cần thư mục data/.
 
 
 def dong_goc(
@@ -327,3 +966,14 @@ def test_hieu_chinh_khoi_luong_thieu_cot():
     bang = bang_rong_hai_dong([1.0], [1.0], [False], [0.5]).drop(columns="he_so_xuat_nam")
     with pytest.raises(ThieuCotError):
         BuocHieuChinhKhoiLuong(1.5).ap_dung(bang)
+
+
+def test_chuan_hoa_danh_muc_ghi_thong_ke(bang_danh_muc):
+    sau = BoLamSach([BuocChuanHoaDanhMuc([490], "NGUON_KHAC")]).ap_dung(bang_danh_muc)
+    assert thong_ke_lam_sach(bang_danh_muc, sau)["danh_muc_chuan_hoa"] == 2
+
+
+def test_tu_cau_hinh_thieu_khoa_bao_cau_hinh_error():
+    for lop in (BuocChuanHoaDanhMuc, BuocGhepNguonPhu, BuocHieuChinhKhoiLuong):
+        with pytest.raises(CauHinhError):
+            lop.tu_cau_hinh({})

@@ -222,6 +222,9 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Dữ liệu và kết quả chạy (không đưa lên GitHub)
-/data/
+# Dữ liệu và kết quả chạy (không đưa lên GitHub), chỉ giữ tệp hướng dẫn lấy dữ liệu
+/data/*
+!/data/raw/
+/data/raw/*
+!/data/raw/CACH_LAY_DU_LIEU.md
 /ket_qua/
