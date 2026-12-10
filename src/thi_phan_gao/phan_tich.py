@@ -2,16 +2,26 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+import logging
+from collections.abc import Iterable, Mapping, Sequence
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
 from .cau_hinh import CauHinh
-from .lop_co_so import CauHinhError, DuLieuKhongHopLeError, ThieuCotError, kiem_tra_bang
+from .lop_co_so import (
+    CauHinhError,
+    CoMauQuaNhoError,
+    DuLieuKhongHopLeError,
+    ThieuCotError,
+    kiem_tra_bang,
+)
 
 TRIEU = 1_000_000
 PHAN_TRAM = 100
+DUONG_DAN_CAU_HINH = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
+nhat_ky = logging.getLogger(__name__)
 
 
 # ======================================================================
@@ -166,11 +176,120 @@ class ThiTruongNhapKhau:
 
 
 # ======================================================================
-# KHOI: NhomThiTruong | Phu trach: <ten> | Viec: <Vxx>
+# KHOI: NhomThiTruong | Phu trach: Phong | Viec: V18
 # Can co (muc 10.2): quan he chua nhieu ThiTruongNhapKhau; __len__; phat sinh CoMauQuaNhoError
 # ======================================================================
 class NhomThiTruong:
-    """Mot nhom nuoc, tinh thi phan nhom va phan giu lai."""
+    """Một nhóm nước nhập khẩu, tính thị phần Việt Nam của cả nhóm theo từng giai đoạn."""
+
+    def __init__(
+        self,
+        ten: str,
+        cac_thi_truong: Iterable[ThiTruongNhapKhau],
+        so_nuoc_toi_thieu: int,
+    ) -> None:
+        """Tạo nhóm từ các thị trường của V15.
+
+        Tham so:
+            ten: Tên nhóm, ví dụ ``"phu_thuoc_nhieu"``.
+            cac_thi_truong: Các đối tượng ``ThiTruongNhapKhau`` thuộc nhóm.
+            so_nuoc_toi_thieu: Số nước tối thiểu của nhóm.
+
+        Ngoai le:
+            DuLieuKhongHopLeError: Khi hai thị trường trong nhóm trùng mã nước.
+        """
+        self.ten = ten
+        self.so_nuoc_toi_thieu = int(so_nuoc_toi_thieu)
+        self._thi_truong: dict[str, ThiTruongNhapKhau] = {}
+        for tm in cac_thi_truong:
+            if tm.ma_iso3 in self._thi_truong:
+                raise DuLieuKhongHopLeError(f"Nhóm {ten}: nước {tm.ma_iso3} có hai lần")
+            self._thi_truong[tm.ma_iso3] = tm
+
+    def __len__(self) -> int:
+        """Số nước trong nhóm."""
+        return len(self._thi_truong)
+
+    def __contains__(self, ma_iso3: object) -> bool:
+        """Nước có trong nhóm hay không, ví dụ ``"PHL" in nhom``."""
+        return ma_iso3 in self._thi_truong
+
+    def __repr__(self) -> str:
+        """Tên nhóm, số nước và cờ mẫu nhỏ, dùng khi ghi nhật ký."""
+        return f"{type(self).__name__}({self.ten!r}, {len(self)} nước, du_mau={self.du_mau})"
+
+    @property
+    def ma_nuoc(self) -> list[str]:
+        """Mã ISO-3 các nước trong nhóm, sắp theo bảng chữ cái."""
+        return sorted(self._thi_truong)
+
+    @property
+    def du_mau(self) -> bool:
+        """True khi nhóm có từ ``so_nuoc_toi_thieu`` nước trở lên."""
+        return len(self) >= self.so_nuoc_toi_thieu
+
+    def kiem_co_mau(self) -> None:
+        """Báo lỗi khi nhóm có ít nước hơn số nước tối thiểu.
+
+        Ngoai le:
+            CoMauQuaNhoError: Khi số nước nhỏ hơn ``so_nuoc_toi_thieu``.
+        """
+        if not self.du_mau:
+            raise CoMauQuaNhoError(
+                f"Nhóm {self.ten} có {len(self)} nước, dưới mức tối thiểu "
+                f"{self.so_nuoc_toi_thieu}"
+            )
+
+    def thi_phan(self, tu: str, den: str) -> float:
+        """Thị phần Việt Nam của cả nhóm trong một khoảng tháng (0 đến 1).
+
+        Tham so:
+            tu: Tháng đầu, dạng ``"YYYY-MM"``.
+            den: Tháng cuối, dạng ``"YYYY-MM"``.
+
+        Tra ve:
+            Thị phần cộng gộp; ``NaN`` khi nhóm rỗng hoặc không có nhập khẩu trong khoảng.
+        """
+        if not self._thi_truong:
+            return float("nan")
+        try:
+            return PhanTichThiPhanGao.thi_phan_chung(self._thi_truong, tu, den)
+        except DuLieuKhongHopLeError:
+            # Tổng nhập bằng 0: trả NaN
+            return float("nan")
+
+    def dong_ket_qua(
+        self, giai_doan: Mapping[str, Sequence[str]], moc: str = "truoc"
+    ) -> dict[str, object]:
+        """Một dòng của bảng theo nhóm: thị phần mỗi giai đoạn và chênh lệch so với giai đoạn mốc.
+
+        Tham so:
+            giai_doan: Tên giai đoạn sang cặp ``(thang_dau, thang_cuoi)``, như mục giai_doan.
+            moc: Giai đoạn dùng làm mốc so sánh (mặc định ``"truoc"``).
+
+        Tra ve:
+            Từ điển gồm ``nhom``, ``so_nuoc``, ``co_mau_nho``, ``thi_phan_<giai đoạn>`` (%) và
+            ``<giai đoạn>_tru_<moc>_diem`` (điểm phần trăm) cho mọi giai đoạn khác mốc.
+
+        Ngoai le:
+            DuLieuKhongHopLeError: Khi ``giai_doan`` không có giai đoạn mốc.
+        """
+        if moc not in giai_doan:
+            raise DuLieuKhongHopLeError(f"Nhóm {self.ten}: không có giai đoạn mốc {moc!r}")
+        dong: dict[str, object] = {
+            "nhom": self.ten,
+            "so_nuoc": len(self),
+            "co_mau_nho": not self.du_mau,
+        }
+        thi_phan = {
+            ten: self.thi_phan(dau, cuoi) * PHAN_TRAM for ten, (dau, cuoi) in giai_doan.items()
+        }
+        for ten, gia_tri in thi_phan.items():
+            dong[f"thi_phan_{ten}"] = gia_tri
+        for ten, gia_tri in thi_phan.items():
+            if ten != moc:
+                dong[f"{ten}_tru_{moc}_diem"] = gia_tri - thi_phan[moc]
+        return dong
 
 
 class CuongDoNhapKhau:
@@ -724,6 +843,393 @@ class PhanTichThiPhanGao:
         bang = pd.concat(cac_dong, ignore_index=True)
         return bang[["tu", "sang"] + [cot for cot in bang.columns if cot not in ("tu", "sang")]]
 
+    # ----- Phong (V18): nhóm nước, mức phụ thuộc, tong_hop và tra_loi_cau_hoi -----
+
+    COT_BAT_BUOC = ("period", "ma_iso3_nuoc_nhap", "nguon_cung", "primaryValue", "nuoc_trong_mau")
+    COT_CAN_GIA_TRI = ("period", "ma_iso3_nuoc_nhap", "primaryValue")
+    COT_PHU_THUOC = ("gia_tri_100630", "kl_100630_dung", "nhom_thu_nhap")
+    KG_MOI_TAN = 1000
+    NHIEU = "phu_thuoc_nhieu"
+    IT = "phu_thuoc_it"
+    KHONG_RO = "khong_ro"
+
+    def __init__(self, bang: pd.DataFrame, cau_hinh: CauHinh | Mapping[str, object]) -> None:
+        """Dựng bộ phân tích từ bảng sạch; không sửa bảng truyền vào.
+
+        Tham so:
+            bang: Bảng do lam_sach trả về (mọi nước, có cột ``nuoc_trong_mau`` của V14).
+            cau_hinh: Đối tượng ``CauHinh`` hoặc từ điển cùng cấu trúc; dùng các mục
+                ``du_lieu``, ``nguong``, ``giai_doan``, ``phan_tich`` (và ``cuong_do`` khi
+                trả lời câu hỏi).
+
+        Ngoai le:
+            BangRongError: Khi bảng rỗng.
+            ThieuCotError: Khi thiếu cột trong ``COT_BAT_BUOC``.
+            CotToanThieuError: Khi một cột trong ``COT_CAN_GIA_TRI`` không có giá trị nào.
+            CauHinhError: Khi cấu hình thiếu khóa hoặc thiếu giai đoạn truoc, trong, sau.
+            DuLieuKhongHopLeError: Khi không có nước nào trong mẫu hoặc cột period sai kiểu.
+        """
+        kiem_tra_bang(bang, self.COT_BAT_BUOC, self.COT_CAN_GIA_TRI, type(self).__name__)
+        try:
+            du_lieu = cau_hinh["du_lieu"]
+            nguong = cau_hinh["nguong"]
+            muc = cau_hinh["phan_tich"]
+            self.ma_viet_nam = du_lieu["ma_iso3_viet_nam"]
+            self.ma_an_do = du_lieu["ma_iso3_an_do"]
+            self.thi_truong_truyen_thong = list(du_lieu["thi_truong_truyen_thong"])
+            self.giai_doan = {
+                ten: tuple(cau_hinh["giai_doan"][ten]) for ten in muc["giai_doan_phan_tich"]
+            }
+            self.nguong_basmati = float(nguong["nguong_basmati_usd_tan"])
+            self.nguong_phu_thuoc = float(nguong["nguong_phu_thuoc"])
+            self.so_nuoc_toi_thieu = int(nguong["so_nuoc_toi_thieu"])
+            self.muc_tang_toi_thieu = float(nguong["muc_tang_toi_thieu_diem"])
+            self.nhom_thu_nhap_gop = dict(muc["nhom_thu_nhap_gop"])
+            self.cach_bo_nuoc = {ten: list(ds) for ten, ds in muc["cach_bo_nuoc"].items()}
+        except (KeyError, TypeError) as loi:
+            raise CauHinhError(
+                f"{type(self).__name__}: cấu hình thiếu hoặc sai khóa {loi}"
+            ) from loi
+        thieu = [ten for ten in ("truoc", "trong", "sau") if ten not in self.giai_doan]
+        if thieu:
+            raise CauHinhError(
+                f"{type(self).__name__}: phan_tich.giai_doan_phan_tich thiếu {thieu}"
+            )
+        self._cau_hinh = cau_hinh
+        self._bang = bang
+        self._thang = self.doi_ve_thang(bang["period"])
+        self.thi_truong = ThiTruongNhapKhau.tach_theo_nuoc(bang, self.ma_viet_nam)
+        if not self.thi_truong:
+            raise DuLieuKhongHopLeError(f"{type(self).__name__}: không có nước nào trong mẫu")
+        self._phu_thuoc: pd.DataFrame | None = None
+
+    @classmethod
+    def tu_tep(cls, bang: pd.DataFrame, tep: str | Path = DUONG_DAN_CAU_HINH) -> PhanTichThiPhanGao:
+        """Dựng bộ phân tích với cấu hình đọc từ tệp (mặc định cau_hinh.yaml ở gốc kho).
+
+        Tham so:
+            bang: Bảng do lam_sach trả về.
+            tep: Đường dẫn tệp cấu hình.
+
+        Tra ve:
+            Đối tượng ``PhanTichThiPhanGao``.
+
+        Ngoai le:
+            CauHinhError: Khi không đọc được tệp hoặc thiếu khóa.
+        """
+        return cls(bang, CauHinh.tu_tep(tep))
+
+    def __len__(self) -> int:
+        """Số nước trong mẫu phân tích."""
+        return len(self.thi_truong)
+
+    def __repr__(self) -> str:
+        """Số nước trong mẫu và các giai đoạn, dùng khi ghi nhật ký."""
+        return f"{type(self).__name__}({len(self)} nước, giai_doan={list(self.giai_doan)})"
+
+    @staticmethod
+    def doi_ve_thang(cot: pd.Series) -> pd.Series:
+        """Đổi cột period (ngày, hoặc chuỗi ngày đọc từ CSV) về tháng ``pd.Period``.
+
+        Tham so:
+            cot: Cột period của bảng sạch.
+
+        Tra ve:
+            Series tháng, cùng chỉ số.
+
+        Ngoai le:
+            DuLieuKhongHopLeError: Khi cột là số (202301) hoặc có chuỗi không đọc được thành ngày.
+        """
+        if pd.api.types.is_numeric_dtype(cot):
+            raise DuLieuKhongHopLeError("Cột period phải là ngày, không phải số dạng YYYYMM")
+        try:
+            ngay = cot if pd.api.types.is_datetime64_any_dtype(cot) else pd.to_datetime(cot)
+        except (ValueError, TypeError) as loi:
+            raise DuLieuKhongHopLeError(f"Cột period có giá trị không đọc được: {loi}") from loi
+        return ngay.dt.to_period("M")
+
+    def _trong_khoang(self, ten_giai_doan: str) -> pd.Series:
+        """Mặt nạ các dòng có tháng nằm trong một giai đoạn (gồm cả hai đầu)."""
+        dau, cuoi = (pd.Period(thang, "M") for thang in self.giai_doan[ten_giai_doan])
+        return (self._thang >= dau) & (self._thang <= cuoi)
+
+    @property
+    def phu_thuoc_theo_nuoc(self) -> pd.DataFrame:
+        """Mức phụ thuộc gạo trắng Ấn Độ của từng nước trong mẫu, giai đoạn trước.
+
+        Mức phụ thuộc = giá trị nhập HS 100630 từ Ấn Độ có đơn giá không quá
+        ``nguong_basmati_usd_tan`` chia tổng nhập HS 1006.
+
+        Tra ve:
+            Bản sao bảng theo nước: ``ma_iso3_nuoc_nhap``, ``nhom_thu_nhap_gop``,
+            ``tong_nhap_truoc_usd``, ``gao_trang_an_do_usd``, ``an_do_khong_ro_gia_usd``,
+            ``muc_phu_thuoc`` (0 đến 1), ``nhom_phu_thuoc``; sắp theo mức phụ thuộc giảm dần.
+
+        Ngoai le:
+            ThieuCotError: Khi bảng thiếu cột trong ``COT_PHU_THUOC``.
+        """
+        if self._phu_thuoc is None:
+            self._phu_thuoc = self._tinh_phu_thuoc()
+        return self._phu_thuoc.copy()
+
+    def _tinh_phu_thuoc(self) -> pd.DataFrame:
+        """Tính bảng của ``phu_thuoc_theo_nuoc``."""
+        thieu = [cot for cot in self.COT_PHU_THUOC if cot not in self._bang.columns]
+        if thieu:
+            raise ThieuCotError(f"{type(self).__name__}: thiếu cột {thieu} để đo mức phụ thuộc")
+        cac_nuoc = pd.Index(sorted(self.thi_truong), name="ma_iso3_nuoc_nhap")
+        trong_mau = self._bang["ma_iso3_nuoc_nhap"].isin(cac_nuoc)
+        co_so = self._bang["primaryValue"].notna()
+        truoc = self._bang[trong_mau & co_so & self._trong_khoang("truoc")]
+        nuoc = truoc["ma_iso3_nuoc_nhap"]
+
+        gia_tri = pd.to_numeric(truoc["gia_tri_100630"], errors="coerce")
+        khoi_luong = pd.to_numeric(truoc["kl_100630_dung"], errors="coerce")
+        don_gia = gia_tri / (khoi_luong.where(khoi_luong > 0) / self.KG_MOI_TAN)
+        tu_an_do = truoc["nguon_cung"].eq(self.ma_an_do) & gia_tri.gt(0)
+        la_gao_trang = tu_an_do & don_gia.le(self.nguong_basmati)
+        khong_ro_gia = tu_an_do & don_gia.isna()
+
+        ket_qua = pd.DataFrame(index=cac_nuoc)
+        ket_qua["tong_nhap_truoc_usd"] = truoc.groupby(nuoc)["primaryValue"].sum()
+        ket_qua["gao_trang_an_do_usd"] = gia_tri.where(la_gao_trang, 0.0).groupby(nuoc).sum()
+        ket_qua["an_do_khong_ro_gia_usd"] = gia_tri.where(khong_ro_gia, 0.0).groupby(nuoc).sum()
+        ket_qua = ket_qua.fillna({"gao_trang_an_do_usd": 0.0, "an_do_khong_ro_gia_usd": 0.0})
+        tong = ket_qua["tong_nhap_truoc_usd"].where(ket_qua["tong_nhap_truoc_usd"] > 0)
+        ket_qua["muc_phu_thuoc"] = ket_qua["gao_trang_an_do_usd"] / tong
+        ket_qua["nhom_phu_thuoc"] = np.select(
+            [ket_qua["muc_phu_thuoc"].isna(), ket_qua["muc_phu_thuoc"] >= self.nguong_phu_thuoc],
+            [self.KHONG_RO, self.NHIEU],
+            default=self.IT,
+        )
+        # Nhóm thu nhập gộp của từng nước
+        nhan_wb = self._bang[trong_mau].dropna(subset=["nhom_thu_nhap"])
+        nhan_wb = nhan_wb.groupby("ma_iso3_nuoc_nhap")["nhom_thu_nhap"].first()
+        gop = nhan_wb.map(self.nhom_thu_nhap_gop).reindex(cac_nuoc)
+        ket_qua.insert(0, "nhom_thu_nhap_gop", gop.fillna(self.KHONG_RO))
+
+        khong_ro = float(ket_qua["an_do_khong_ro_gia_usd"].sum())
+        if khong_ro > 0:
+            nhat_ky.warning(
+                "Phụ thuộc: %.0f USD nhập 100630 từ %s không có khối lượng dùng được, không tính",
+                khong_ro,
+                self.ma_an_do,
+            )
+        ket_qua = ket_qua.reset_index().sort_values(
+            ["muc_phu_thuoc", "ma_iso3_nuoc_nhap"], ascending=[False, True], na_position="last"
+        )
+        return ket_qua.reset_index(drop=True)
+
+    def nhom(self, ten: str, ma_nuoc: Iterable[str]) -> NhomThiTruong:
+        """Dựng một nhóm từ danh sách mã nước; nước không có trong mẫu bị bỏ qua.
+
+        Tham so:
+            ten: Tên nhóm.
+            ma_nuoc: Mã ISO-3 các nước của nhóm.
+
+        Tra ve:
+            Đối tượng ``NhomThiTruong``.
+        """
+        cac_ma = sorted(set(ma_nuoc) & set(self.thi_truong))
+        return NhomThiTruong(ten, [self.thi_truong[ma] for ma in cac_ma], self.so_nuoc_toi_thieu)
+
+    def cac_nhom(self) -> list[tuple[str, NhomThiTruong]]:
+        """Các nhóm của vế 1b, theo thứ tự trình bày trong báo cáo.
+
+        Tra ve:
+            Danh sách cặp (loại nhóm, nhóm): ``chung`` (tất cả), ``phu_thuoc`` (nhiều, ít, và
+            hai nhóm này khi bỏ ba thị trường truyền thống), ``thu_nhap`` (mỗi nhóm gộp) và
+            ``o`` (thu nhập nhân phụ thuộc, tối đa 6 ô).
+        """
+        bang = self.phu_thuoc_theo_nuoc
+        ba_thi_truong = set(self.thi_truong_truyen_thong)
+        ket_qua = [("chung", self.nhom("tat_ca", self.thi_truong))]
+        for muc in (self.NHIEU, self.IT):
+            ma = bang.loc[bang["nhom_phu_thuoc"] == muc, "ma_iso3_nuoc_nhap"]
+            ket_qua.append(("phu_thuoc", self.nhom(muc, ma)))
+            ket_qua.append(
+                ("phu_thuoc", self.nhom(f"{muc}_bo_ba_thi_truong", set(ma) - ba_thi_truong))
+            )
+        # Nhóm thu nhập và ô thu nhập nhân phụ thuộc
+        thu_tu = list(dict.fromkeys(self.nhom_thu_nhap_gop.values()))
+        co_mat = set(bang["nhom_thu_nhap_gop"])
+        thu_tu += [self.KHONG_RO] if self.KHONG_RO in co_mat else []
+        for thu_nhap in thu_tu:
+            la_nhom = bang["nhom_thu_nhap_gop"] == thu_nhap
+            ket_qua.append(
+                ("thu_nhap", self.nhom(thu_nhap, bang.loc[la_nhom, "ma_iso3_nuoc_nhap"]))
+            )
+        for thu_nhap in thu_tu:
+            for muc in (self.NHIEU, self.IT):
+                la_o = (bang["nhom_thu_nhap_gop"] == thu_nhap) & (bang["nhom_phu_thuoc"] == muc)
+                ten = f"{thu_nhap}__{muc}"
+                ket_qua.append(("o", self.nhom(ten, bang.loc[la_o, "ma_iso3_nuoc_nhap"])))
+        return ket_qua
+
+    def bang_theo_nhom(self) -> pd.DataFrame:
+        """Bảng vế 1b: thị phần Việt Nam theo từng nhóm và từng giai đoạn.
+
+        Nhóm dưới số nước tối thiểu được gắn cờ ``co_mau_nho``.
+
+        Tra ve:
+            Mỗi nhóm một dòng: ``loai``, ``nhom``, ``so_nuoc``, ``co_mau_nho``,
+            ``thi_phan_<giai đoạn>`` (%) và ``<giai đoạn>_tru_truoc_diem``.
+        """
+        cac_dong = []
+        for loai, nhom in self.cac_nhom():
+            try:
+                nhom.kiem_co_mau()
+                co_mau_nho = False
+            except CoMauQuaNhoError as loi:
+                nhat_ky.info("%s; chỉ đánh dấu", loi)
+                co_mau_nho = True
+            dong = {"loai": loai, "co_mau_nho": co_mau_nho, **nhom.dong_ket_qua(self.giai_doan)}
+            cac_dong.append(dong)
+        bang = pd.DataFrame(cac_dong)
+        dau = ["loai", "nhom", "so_nuoc", "co_mau_nho"]
+        return bang[dau + [cot for cot in bang.columns if cot not in dau]]
+
+    def thi_phan_cac_cach(self) -> dict[str, dict[str, float | None]]:
+        """Thị phần chung (%) mỗi giai đoạn: tất cả và từng cách bỏ nước trong cấu hình.
+
+        Tra ve:
+            ``{"thi_phan_chung": {giai đoạn: %}, "thi_phan_<cách bỏ>": {...}}``; ô không có nhập
+            khẩu là ``None``.
+        """
+        cac_cach = {
+            "thi_phan_chung": [],
+            **{f"thi_phan_{ten}": ds for ten, ds in self.cach_bo_nuoc.items()},
+        }
+        ket_qua: dict[str, dict[str, float | None]] = {}
+        for ten, bo in cac_cach.items():
+            ket_qua[ten] = {}
+            for giai_doan, (tu, den) in self.giai_doan.items():
+                try:
+                    ty_le = self.thi_phan_chung(self.thi_truong, tu, den, bo=bo)
+                    ket_qua[ten][giai_doan] = ty_le * PHAN_TRAM
+                except DuLieuKhongHopLeError:
+                    ket_qua[ten][giai_doan] = None
+        return ket_qua
+
+    def tong_hop(self, theo: Sequence[str]) -> pd.DataFrame:
+        """Tổng hợp nhập khẩu của các nước trong mẫu theo các cột chỉ định.
+
+        Tham so:
+            theo: Danh sách tên cột dùng để nhóm; nhận thêm ``nhom_thu_nhap_gop`` và
+                ``nhom_phu_thuoc``.
+
+        Tra ve:
+            Mỗi nhóm một dòng: các cột ``theo``, ``so_nuoc``, ``so_dong``,
+            ``tong_nhap_trieu_usd``, ``nhap_tu_viet_nam_trieu_usd``, ``thi_phan_viet_nam`` (%).
+
+        Ngoai le:
+            DuLieuKhongHopLeError: Khi ``theo`` rỗng.
+            ThieuCotError: Khi có cột trong ``theo`` không tồn tại (thông báo nêu tên cột).
+        """
+        theo = [theo] if isinstance(theo, str) else list(theo)
+        if not theo:
+            raise DuLieuKhongHopLeError("tong_hop: cần ít nhất một cột để nhóm")
+        suy_ra = {"nhom_thu_nhap_gop", "nhom_phu_thuoc"}
+        thieu = [cot for cot in theo if cot not in self._bang.columns and cot not in suy_ra]
+        if thieu:
+            raise ThieuCotError(f"tong_hop: không có cột {thieu}")
+        la_mau = self._bang["ma_iso3_nuoc_nhap"].isin(self.thi_truong)
+        bang = self._bang[la_mau & self._bang["primaryValue"].notna()]
+        if suy_ra & set(theo):
+            theo_nuoc = self.phu_thuoc_theo_nuoc.set_index("ma_iso3_nuoc_nhap")
+            for cot in suy_ra & set(theo):
+                bang = bang.assign(**{cot: bang["ma_iso3_nuoc_nhap"].map(theo_nuoc[cot])})
+        tu_viet_nam = np.where(bang["nguon_cung"].eq(self.ma_viet_nam), bang["primaryValue"], 0.0)
+        nhom = bang.assign(_tu_viet_nam=tu_viet_nam).groupby(theo, as_index=False, dropna=False)
+        ket_qua = nhom.agg(
+            so_nuoc=("ma_iso3_nuoc_nhap", "nunique"),
+            so_dong=("primaryValue", "size"),
+            tong_nhap_trieu_usd=("primaryValue", "sum"),
+            nhap_tu_viet_nam_trieu_usd=("_tu_viet_nam", "sum"),
+        )
+        tong = ket_qua["tong_nhap_trieu_usd"].where(ket_qua["tong_nhap_trieu_usd"] > 0)
+        ket_qua["thi_phan_viet_nam"] = PHAN_TRAM * ket_qua["nhap_tu_viet_nam_trieu_usd"] / tong
+        ket_qua[["tong_nhap_trieu_usd", "nhap_tu_viet_nam_trieu_usd"]] /= TRIEU
+        return ket_qua
+
+    def tra_loi_cau_hoi(self) -> dict[str, object]:
+        """Các con số trả lời bốn vế của câu hỏi, dùng cho khóa ``ket_qua`` của tom_tat.json.
+
+        Tra ve:
+            Từ điển chỉ chứa kiểu ghi được ra JSON (số, chuỗi, ``None``, danh sách, từ điển).
+
+        Ngoai le:
+            CauHinhError, DuLieuKhongHopLeError: Khi cấu hình hoặc bảng không đủ cho một vế.
+        """
+        ket_qua: dict[str, object] = {"so_nuoc_trong_mau": len(self)}
+        ket_qua.update(self.thi_phan_cac_cach())
+
+        # Vế 1a: mức tăng và phân rã
+        phan_ra = self.bang_phan_ra(
+            self.thi_truong, self.giai_doan, [("truoc", "trong"), ("truoc", "sau")]
+        ).set_index("sang")
+        cot_phan_ra = ["trong_tung_nuoc", "co_cau", "tuong_tac", "tong"]
+        ket_qua["muc_tang_trong_lenh_cam_diem"] = phan_ra.loc["trong", "tong"]
+        ket_qua["phan_ra_trong_lenh_cam_diem"] = phan_ra.loc["trong", cot_phan_ra].to_dict()
+        ket_qua["phan_ra_sau_noi_long_diem"] = phan_ra.loc["sau", cot_phan_ra].to_dict()
+
+        # Vế 1c: phần giữ lại
+        cac_moc = {"phan_giu_lai_den_12_2025": "sau", "phan_giu_lai_den_08_2025": "sau_rut_gon"}
+        for khoa, ten_sau in cac_moc.items():
+            if ten_sau not in self.giai_doan:
+                continue
+            ba_gd = {"truoc": self.giai_doan["truoc"], "trong": self.giai_doan["trong"]}
+            ba_gd["sau"] = self.giai_doan[ten_sau]
+            giu_lai = self.phan_giu_lai(self.thi_truong, ba_gd, self.muc_tang_toi_thieu)
+            ket_qua[f"{khoa}_ty_le"] = giu_lai["ti_le"]
+            ket_qua[f"{khoa}_diem"] = giu_lai["con_lai_diem"]
+
+        # Vế 1b: nhóm theo mức phụ thuộc và thu nhập
+        phu_thuoc = self.phu_thuoc_theo_nuoc
+        nhieu = phu_thuoc[phu_thuoc["nhom_phu_thuoc"] == self.NHIEU]
+        ket_qua["nhom_phu_thuoc_an_do"] = {
+            "nguong_basmati_usd_tan": self.nguong_basmati,
+            "nguong_phu_thuoc": self.nguong_phu_thuoc,
+            "so_nuoc_phu_thuoc_nhieu": len(nhieu),
+            "muc_phu_thuoc": dict(zip(nhieu["ma_iso3_nuoc_nhap"], nhieu["muc_phu_thuoc"])),
+        }
+        theo_nhom = self.bang_theo_nhom().set_index("nhom")
+        for ten in (self.NHIEU, self.IT, f"{self.NHIEU}_bo_ba_thi_truong"):
+            ket_qua[ten] = theo_nhom.loc[ten].drop("loai").to_dict()
+        for loai, khoa in (("thu_nhap", "theo_nhom_thu_nhap"), ("o", "theo_o_thu_nhap_phu_thuoc")):
+            phan = theo_nhom[theo_nhom["loai"] == loai].drop(columns="loai").reset_index()
+            ket_qua[khoa] = phan.to_dict("records")
+
+        # Vế 2: cường độ nhập khẩu
+        cuong_do = CuongDoNhapKhau.tu_cau_hinh(self._bang, self._cau_hinh)
+        ket_qua["so_nuoc_du_dieu_kien_cuong_do"] = len(cuong_do)
+        ket_qua["nguong_cuong_do_usd_moi_nguoi"] = cuong_do.nguong
+        ket_qua["thi_truong_tiem_nang"] = cuong_do.thi_truong_tiem_nang.to_dict("records")
+        return self.sach_json(ket_qua)
+
+    @staticmethod
+    def sach_json(gia_tri: object) -> object:
+        """Đổi đệ quy về kiểu ghi được ra JSON: số NumPy thành số Python, NaN thành ``None``.
+
+        Tham so:
+            gia_tri: Số, chuỗi, danh sách, từ điển hoặc giá trị NumPy/pandas.
+
+        Tra ve:
+            Giá trị cùng nội dung, chỉ gồm kiểu chuẩn của Python.
+        """
+        if isinstance(gia_tri, Mapping):
+            return {str(k): PhanTichThiPhanGao.sach_json(v) for k, v in gia_tri.items()}
+        if isinstance(gia_tri, (list, tuple)):
+            return [PhanTichThiPhanGao.sach_json(v) for v in gia_tri]
+        if isinstance(gia_tri, (bool, np.bool_)):
+            return bool(gia_tri)
+        if isinstance(gia_tri, (int, np.integer)):
+            return int(gia_tri)
+        if isinstance(gia_tri, (float, np.floating)):
+            return None if np.isnan(gia_tri) else float(gia_tri)
+        if gia_tri is pd.NA or gia_tri is pd.NaT:
+            return None
+        return gia_tri
 
 
 # ======================================================================
@@ -732,27 +1238,32 @@ class PhanTichThiPhanGao:
 
 
 def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
-    """Tong hop so lieu theo cac cot duoc chi dinh.
+    """Tổng hợp nhập khẩu của các nước trong mẫu theo các cột được chỉ định.
 
     Tham so:
-        df: bang du lieu da lam sach.
-        theo: danh sach ten cot dung de nhom.
+        df: bảng dữ liệu đã làm sạch (kết quả lam_sach).
+        theo: danh sách tên cột dùng để nhóm; ngoài cột của bảng còn nhận nhom_thu_nhap_gop
+            và nhom_phu_thuoc.
     Tra ve:
-        Bang moi, moi dong la mot nhom, kem cac cot thong ke mo ta.
+        Bảng mới, mỗi dòng là một nhóm, kèm số nước, số dòng, tổng nhập, nhập từ Việt Nam
+        (triệu USD) và thị phần Việt Nam (%).
     Ngoai le:
-        TODO: ghi loi nhom tu dinh nghia.
+        ThieuCotError: khi cột trong theo không tồn tại (nêu tên cột) hoặc bảng thiếu cột cần.
+        BangRongError: khi bảng rỗng.
+        CauHinhError: khi cau_hinh.yaml thiếu khóa cần dùng.
     """
-    raise NotImplementedError("tong_hop: chua cai dat")
+    return PhanTichThiPhanGao.tu_tep(df).tong_hop(theo)
 
 
 def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
-    """Tinh cac con so tra loi cau hoi nghien cuu.
+    """Tính các con số trả lời câu hỏi nghiên cứu.
 
     Tham so:
-        df: bang du lieu da lam sach.
+        df: bảng dữ liệu đã làm sạch (kết quả lam_sach).
     Tra ve:
-        Tu dien dung cho khoa "ket_qua" trong tom_tat.json.
+        Từ điển dùng cho khóa "ket_qua" trong tom_tat.json, chỉ gồm kiểu ghi được ra JSON.
     Ngoai le:
-        TODO: ghi loi nhom tu dinh nghia.
+        DuLieuKhongHopLeError: khi bảng rỗng, thiếu cột hoặc không có nước nào trong mẫu.
+        CauHinhError: khi cau_hinh.yaml thiếu khóa cần dùng.
     """
-    raise NotImplementedError("tra_loi_cau_hoi: chua cai dat")
+    return PhanTichThiPhanGao.tu_tep(df).tra_loi_cau_hoi()
