@@ -190,7 +190,9 @@ def test_chay_lam_sach_thieu_csv_dau_vao(tep_cau_hinh_cli_v17: Path) -> None:
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
-    dong_loi, = ket_qua.stderr.splitlines()
+    cac_dong_loi = ket_qua.stderr.splitlines()
+    assert len(cac_dong_loi) == 1
+    dong_loi = cac_dong_loi[0]
     assert dong_loi.startswith("[loi] ")
     assert "gao_hop_nhat.csv" in dong_loi
     assert not (tep_cau_hinh_cli_v17.parent / "processed" / "gao_sach.csv").exists()
@@ -211,7 +213,9 @@ def test_chay_lam_sach_bao_loi_khi_processed_la_tep(tep_cau_hinh_cli_v17: Path) 
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
-    dong_loi, = ket_qua.stderr.splitlines()
+    cac_dong_loi = ket_qua.stderr.splitlines()
+    assert len(cac_dong_loi) == 1
+    dong_loi = cac_dong_loi[0]
     assert dong_loi.startswith("[loi] ")
     assert str(tep_co_san) in dong_loi
     assert tep_co_san.read_text(encoding="utf-8") == "Giữ tệp có sẵn"
@@ -234,7 +238,9 @@ def test_chay_lam_sach_khong_ghi_de_csv_dau_vao(tep_cau_hinh_cli_v17: Path) -> N
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
-    dong_loi, = ket_qua.stderr.splitlines()
+    cac_dong_loi = ket_qua.stderr.splitlines()
+    assert len(cac_dong_loi) == 1
+    dong_loi = cac_dong_loi[0]
     assert dong_loi.startswith("[loi] ")
     assert "cùng một tệp" in dong_loi
     assert tep_vao.read_bytes() == ban_dau
@@ -270,7 +276,9 @@ def test_chay_lam_sach_bao_ve_tep_truoc_khi_mo_nhat_ky(
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
-    dong_loi, = ket_qua.stderr.splitlines()
+    cac_dong_loi = ket_qua.stderr.splitlines()
+    assert len(cac_dong_loi) == 1
+    dong_loi = cac_dong_loi[0]
     assert dong_loi.startswith("[loi] ")
     assert "nhật ký" in dong_loi
     assert "cùng một tệp" in dong_loi
@@ -288,7 +296,9 @@ def test_chay_lam_sach_bao_loi_khi_duong_dan_nhat_ky_la_thu_muc(
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
-    dong_loi, = ket_qua.stderr.splitlines()
+    cac_dong_loi = ket_qua.stderr.splitlines()
+    assert len(cac_dong_loi) == 1
+    dong_loi = cac_dong_loi[0]
     assert dong_loi.startswith("[loi] ")
     assert str(tep_nhat_ky) in dong_loi
     assert "phải là tệp" in dong_loi
@@ -304,7 +314,9 @@ def test_chay_lam_sach_bao_khoa_duong_dan_sai_kieu(tep_cau_hinh_cli_v17: Path) -
     ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17)
 
     assert ket_qua.returncode == 1
-    dong_loi, = ket_qua.stderr.splitlines()
+    cac_dong_loi = ket_qua.stderr.splitlines()
+    assert len(cac_dong_loi) == 1
+    dong_loi = cac_dong_loi[0]
     assert dong_loi.startswith("[loi] ")
     assert str(tep_cau_hinh_cli_v17) in dong_loi
     assert "duong_dan.processed" in dong_loi
@@ -319,7 +331,9 @@ def test_chay_lam_sach_tu_choi_ten_cot_csv_trung(tep_cau_hinh_cli_v17: Path) -> 
     ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17)
 
     assert ket_qua.returncode == 1
-    dong_loi, = ket_qua.stderr.splitlines()
+    cac_dong_loi = ket_qua.stderr.splitlines()
+    assert len(cac_dong_loi) == 1
+    dong_loi = cac_dong_loi[0]
     assert dong_loi.startswith("[loi] ")
     assert "gao_hop_nhat.csv" in dong_loi
     assert "tên cột bị trùng" in dong_loi and "primaryValue" in dong_loi
@@ -339,7 +353,9 @@ def test_chay_lam_sach_neu_ten_cot_khi_usd_sai(
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
-    dong_loi, = ket_qua.stderr.splitlines()
+    cac_dong_loi = ket_qua.stderr.splitlines()
+    assert len(cac_dong_loi) == 1
+    dong_loi = cac_dong_loi[0]
     assert dong_loi.startswith("[loi] ")
     assert "gao_hop_nhat.csv" in dong_loi
     assert "primaryValue" in dong_loi
@@ -720,8 +736,9 @@ def test_chuyen_kieu_chi_so_sanh_luong_co_don_vi_kg() -> None:
 def test_chuyen_kieu_bao_loi_khoa_sai_dinh_dang(cot: str, gia_tri: str) -> None:
     buoc = BuocChuyenKieu.tu_cau_hinh(CauHinh.tu_tep(CAU_HINH_TEP))
     bang = pd.DataFrame([dong_nhap(704, 100)]).assign(netWgt=100, qty=100, qtyUnitCode=8)
+    bang[cot] = gia_tri
     with pytest.raises(DuLieuKhongHopLeError, match=cot):
-        buoc.ap_dung(bang.assign(**{cot: gia_tri}))
+        buoc.ap_dung(bang)
 
 
 def test_chuyen_kieu_noi_v10_va_v12_tren_du_lieu_mau() -> None:

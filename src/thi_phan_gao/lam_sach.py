@@ -407,7 +407,9 @@ class BuocChuyenKieu(BuocLamSach):
         so_khoi_luong_bang_khong = int(kg_bang_khong.sum())
         so_ma_don_vi_thieu = int(don_vi_thieu.sum())
         gia_tri_thieu = so_khoi_luong_bang_khong + so_ma_don_vi_thieu
-        kieu_sai = sum(self._dem_o_doi(bang[ten], gia_tri) for ten, gia_tri in cot_moi.items())
+        kieu_sai = 0
+        for ten, gia_tri in cot_moi.items():
+            kieu_sai += self._dem_o_doi(bang[ten], gia_tri)
         kieu_sai -= gia_tri_thieu
         co_so_sanh = (
             cot_moi["qtyUnitCode"].eq(self.ma_don_vi_kg).fillna(False)
