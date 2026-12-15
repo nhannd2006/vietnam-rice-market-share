@@ -58,6 +58,11 @@ class ThiTruongNhapKhau:
         self.ma_iso3 = ma_iso3
         self.ma_viet_nam = ma_viet_nam
         co_bao_cao = bang[list(self.COT_BAT_BUOC)].dropna(subset=[self.COT_GIA_TRI]).copy()
+        if pd.api.types.is_numeric_dtype(co_bao_cao[self.COT_THANG]):
+            # to_datetime hiểu số 202101 là nano giây tính từ 1970, sai mà không báo
+            raise DuLieuKhongHopLeError(
+                f"ThiTruongNhapKhau({ma_iso3}): cột {self.COT_THANG} là số, cần kiểu ngày"
+            )
         if not pd.api.types.is_datetime64_any_dtype(co_bao_cao[self.COT_THANG]):
             try:
                 co_bao_cao[self.COT_THANG] = pd.to_datetime(co_bao_cao[self.COT_THANG])
