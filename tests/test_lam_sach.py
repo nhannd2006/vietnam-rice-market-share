@@ -33,13 +33,13 @@ from thi_phan_gao.lop_co_so import (
     ThieuCotError,
 )
 
-TEP_MAU_V17 = Path(__file__).parent / "du_lieu_mau" / "gao_hop_nhat_v17.csv"
+TEP_HOP_NHAT_MAU = Path(__file__).parent / "du_lieu_mau" / "gao_hop_nhat_v17.csv"
 GOC_KHO = Path(__file__).resolve().parents[1]
 
 
 @pytest.fixture
-def bang_comtrade_v08() -> pd.DataFrame:
-    """Đọc một tệp mẫu V05 có các trường đầu vào của V08."""
+def bang_comtrade_mau() -> pd.DataFrame:
+    """Đọc một tệp Comtrade mẫu có đủ các trường đầu vào của khâu làm sạch."""
     tep = (
         Path(__file__).parent
         / "du_lieu_mau/data/raw/un_comtrade/1006_nhap_day_du/202306.json"
@@ -52,18 +52,18 @@ def test_lam_sach_bang_rong() -> None:
         lam_sach(pd.DataFrame())
 
 
-def test_lam_sach_thieu_cot_bat_buoc(bang_comtrade_v08: pd.DataFrame) -> None:
+def test_lam_sach_thieu_cot_bat_buoc(bang_comtrade_mau: pd.DataFrame) -> None:
     with pytest.raises(ThieuCotError, match="period"):
-        lam_sach(bang_comtrade_v08.drop(columns="period"))
+        lam_sach(bang_comtrade_mau.drop(columns="period"))
 
 
-def test_lam_sach_cot_bat_buoc_toan_thieu(bang_comtrade_v08: pd.DataFrame) -> None:
+def test_lam_sach_cot_bat_buoc_toan_thieu(bang_comtrade_mau: pd.DataFrame) -> None:
     with pytest.raises(CotToanThieuError, match="primaryValue"):
-        lam_sach(bang_comtrade_v08.assign(primaryValue=pd.NA))
+        lam_sach(bang_comtrade_mau.assign(primaryValue=pd.NA))
 
 
 def test_lam_sach_cho_phep_khoi_luong_toan_thieu() -> None:
-    truoc = pd.read_csv(TEP_MAU_V17).assign(netWgt=pd.NA)
+    truoc = pd.read_csv(TEP_HOP_NHAT_MAU).assign(netWgt=pd.NA)
     sau = lam_sach(truoc)
     co_bao_cao = sau.loc[sau["thang_co_bao_cao"]].set_index("nguon_cung")
 
@@ -74,7 +74,7 @@ def test_lam_sach_cho_phep_khoi_luong_toan_thieu() -> None:
 
 @pytest.mark.parametrize("kieu_usd", ["Int64", "Float64"])
 def test_lam_sach_giu_usd_kieu_nullable_khi_thieu_kg(kieu_usd: str) -> None:
-    truoc = pd.read_csv(TEP_MAU_V17, dtype={"primaryValue": kieu_usd})
+    truoc = pd.read_csv(TEP_HOP_NHAT_MAU, dtype={"primaryValue": kieu_usd})
     ban_sao = truoc.copy(deep=True)
 
     sau = lam_sach(truoc)
@@ -89,7 +89,7 @@ def test_lam_sach_giu_usd_kieu_nullable_khi_thieu_kg(kieu_usd: str) -> None:
 
 def test_lam_sach_giu_dung_tong_khi_cac_ma_tong_doc_dang_chuoi() -> None:
     truoc = pd.read_csv(
-        TEP_MAU_V17,
+        TEP_HOP_NHAT_MAU,
         dtype={
             "reporterCode": "string", "partnerCode": "string",
             "motCode": "string", "partner2Code": "string",
@@ -105,13 +105,14 @@ def test_lam_sach_giu_dung_tong_khi_cac_ma_tong_doc_dang_chuoi() -> None:
 
 
 def test_thong_ke_lam_sach_khop_tinh_tay() -> None:
-    truoc = pd.read_csv(TEP_MAU_V17)
+    truoc = pd.read_csv(TEP_HOP_NHAT_MAU)
     ban_sao = truoc.copy(deep=True)
     sau = lam_sach(truoc)
 
     # Còn 3 dòng sau khi bỏ World và dòng chia. Mỗi dòng đổi kỳ và hai mã nước.
-    # V11 xử lý 2 ô sentinel. Úc báo cáo 1/60 tháng nên V14 thêm 59 dòng thiếu.
-    # Cả hai dòng nhập từ vùng mẫu qua V12, rồi HS 100630 nhập vào cột phụ.
+    # Bước chuyển kiểu xử lý 2 ô sentinel. Úc báo cáo 1/60 tháng nên lưới tháng thêm
+    # 59 dòng thiếu. Cả hai dòng nhập từ vùng mẫu qua bước chuẩn hóa danh mục, rồi
+    # HS 100630 nhập vào cột phụ.
     assert thong_ke_lam_sach(truoc, sau) == {
         "gia_tri_thieu": 61,
         "ban_ghi_trung": 2,
@@ -131,13 +132,14 @@ def test_thong_ke_lam_sach_khop_tinh_tay() -> None:
 
 
 @pytest.fixture
-def tep_cau_hinh_cli_v17(tmp_path: Path) -> Path:
+def tep_cau_hinh_cli(tmp_path: Path) -> Path:
     """Đặt các đầu ra CLI trong thư mục kiểm thử tạm."""
     cau_hinh = yaml.safe_load((GOC_KHO / "cau_hinh.yaml").read_text(encoding="utf-8"))
     cau_hinh["duong_dan"].update(
         interim=str(tmp_path),
         hop_nhat=str(tmp_path / "gao_hop_nhat.csv"),
         processed=str(tmp_path / "processed"),
+        thong_ke_lam_sach=str(tmp_path / "processed" / "thong_ke_lam_sach.json"),
         hinh=str(tmp_path / "hinh"),
         bang=str(tmp_path / "bang"),
         nhat_ky=str(tmp_path / "nhat_ky.log"),
@@ -163,17 +165,17 @@ def _chay_cli_lam_sach(
 
 @pytest.mark.parametrize(("den_nam", "so_dong"), [(2025, 61), (2021, 13)])
 def test_chay_lam_sach_ghi_csv_va_thong_ke(
-    tep_cau_hinh_cli_v17: Path, den_nam: int, so_dong: int
+    tep_cau_hinh_cli: Path, den_nam: int, so_dong: int
 ) -> None:
-    thu_muc = tep_cau_hinh_cli_v17.parent
-    copyfile(TEP_MAU_V17, thu_muc / "gao_hop_nhat.csv")
-    cau_hinh = yaml.safe_load(tep_cau_hinh_cli_v17.read_text(encoding="utf-8"))
+    thu_muc = tep_cau_hinh_cli.parent
+    copyfile(TEP_HOP_NHAT_MAU, thu_muc / "gao_hop_nhat.csv")
+    cau_hinh = yaml.safe_load(tep_cau_hinh_cli.read_text(encoding="utf-8"))
     cau_hinh["nguon"]["un_comtrade"]["den_nam"] = den_nam
-    tep_cau_hinh_cli_v17.write_text(
+    tep_cau_hinh_cli.write_text(
         yaml.safe_dump(cau_hinh, allow_unicode=True), encoding="utf-8"
     )
 
-    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17)
+    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli)
 
     assert ket_qua.returncode == 0, ket_qua.stderr
     assert ket_qua.stdout.splitlines() == ["[xong] lam-sach"]
@@ -185,8 +187,8 @@ def test_chay_lam_sach_ghi_csv_va_thong_ke(
     assert "'danh_muc_chuan_hoa': 2" in nhat_ky
 
 
-def test_chay_lam_sach_thieu_csv_dau_vao(tep_cau_hinh_cli_v17: Path) -> None:
-    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17)
+def test_chay_lam_sach_thieu_csv_dau_vao(tep_cau_hinh_cli: Path) -> None:
+    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli)
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
@@ -195,21 +197,21 @@ def test_chay_lam_sach_thieu_csv_dau_vao(tep_cau_hinh_cli_v17: Path) -> None:
     dong_loi = cac_dong_loi[0]
     assert dong_loi.startswith("[loi] ")
     assert "gao_hop_nhat.csv" in dong_loi
-    assert not (tep_cau_hinh_cli_v17.parent / "processed" / "gao_sach.csv").exists()
+    assert not (tep_cau_hinh_cli.parent / "processed" / "gao_sach.csv").exists()
 
 
-def test_chay_lam_sach_bao_loi_khi_processed_la_tep(tep_cau_hinh_cli_v17: Path) -> None:
-    thu_muc = tep_cau_hinh_cli_v17.parent
-    copyfile(TEP_MAU_V17, thu_muc / "gao_hop_nhat.csv")
+def test_chay_lam_sach_bao_loi_khi_processed_la_tep(tep_cau_hinh_cli: Path) -> None:
+    thu_muc = tep_cau_hinh_cli.parent
+    copyfile(TEP_HOP_NHAT_MAU, thu_muc / "gao_hop_nhat.csv")
     tep_co_san = thu_muc / "processed"
     tep_co_san.write_text("Giữ tệp có sẵn", encoding="utf-8")
-    cau_hinh = yaml.safe_load(tep_cau_hinh_cli_v17.read_text(encoding="utf-8"))
+    cau_hinh = yaml.safe_load(tep_cau_hinh_cli.read_text(encoding="utf-8"))
     cau_hinh["duong_dan"]["processed"] = str(tep_co_san)
-    tep_cau_hinh_cli_v17.write_text(
+    tep_cau_hinh_cli.write_text(
         yaml.safe_dump(cau_hinh, allow_unicode=True), encoding="utf-8"
     )
 
-    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17)
+    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli)
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
@@ -221,20 +223,20 @@ def test_chay_lam_sach_bao_loi_khi_processed_la_tep(tep_cau_hinh_cli_v17: Path) 
     assert tep_co_san.read_text(encoding="utf-8") == "Giữ tệp có sẵn"
 
 
-def test_chay_lam_sach_khong_ghi_de_csv_dau_vao(tep_cau_hinh_cli_v17: Path) -> None:
-    thu_muc = tep_cau_hinh_cli_v17.parent
+def test_chay_lam_sach_khong_ghi_de_csv_dau_vao(tep_cau_hinh_cli: Path) -> None:
+    thu_muc = tep_cau_hinh_cli.parent
     processed = thu_muc / "processed"
     processed.mkdir()
     tep_vao = processed / "gao_sach.csv"
-    copyfile(TEP_MAU_V17, tep_vao)
+    copyfile(TEP_HOP_NHAT_MAU, tep_vao)
     ban_dau = tep_vao.read_bytes()
-    cau_hinh = yaml.safe_load(tep_cau_hinh_cli_v17.read_text(encoding="utf-8"))
+    cau_hinh = yaml.safe_load(tep_cau_hinh_cli.read_text(encoding="utf-8"))
     cau_hinh["duong_dan"]["hop_nhat"] = str(processed / ".." / "processed" / "gao_sach.csv")
-    tep_cau_hinh_cli_v17.write_text(
+    tep_cau_hinh_cli.write_text(
         yaml.safe_dump(cau_hinh, allow_unicode=True), encoding="utf-8"
     )
 
-    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17)
+    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli)
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
@@ -256,23 +258,23 @@ def test_chay_lam_sach_khong_ghi_de_csv_dau_vao(tep_cau_hinh_cli_v17: Path) -> N
     ],
 )
 def test_chay_lam_sach_bao_ve_tep_truoc_khi_mo_nhat_ky(
-    tep_cau_hinh_cli_v17: Path, vai_tro: str, giai_doan: str
+    tep_cau_hinh_cli: Path, vai_tro: str, giai_doan: str
 ) -> None:
-    thu_muc = tep_cau_hinh_cli_v17.parent
+    thu_muc = tep_cau_hinh_cli.parent
     tep_vao = thu_muc / "gao_hop_nhat.csv"
-    copyfile(TEP_MAU_V17, tep_vao)
+    copyfile(TEP_HOP_NHAT_MAU, tep_vao)
     tep_ra = thu_muc / "processed" / "gao_sach.csv"
     tep_ra.parent.mkdir()
     tep_ra.write_text("Kết quả của lần chạy trước", encoding="utf-8")
-    cac_tep = {"hop_nhat": tep_vao, "gao_sach": tep_ra, "cau_hinh": tep_cau_hinh_cli_v17}
-    cau_hinh = yaml.safe_load(tep_cau_hinh_cli_v17.read_text(encoding="utf-8"))
+    cac_tep = {"hop_nhat": tep_vao, "gao_sach": tep_ra, "cau_hinh": tep_cau_hinh_cli}
+    cau_hinh = yaml.safe_load(tep_cau_hinh_cli.read_text(encoding="utf-8"))
     cau_hinh["duong_dan"]["nhat_ky"] = str(cac_tep[vai_tro])
-    tep_cau_hinh_cli_v17.write_text(
+    tep_cau_hinh_cli.write_text(
         yaml.safe_dump(cau_hinh, allow_unicode=True), encoding="utf-8"
     )
     ban_dau = {tep: tep.read_bytes() for tep in cac_tep.values()}
 
-    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17, giai_doan)
+    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli, giai_doan)
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
@@ -286,13 +288,13 @@ def test_chay_lam_sach_bao_ve_tep_truoc_khi_mo_nhat_ky(
 
 
 def test_chay_lam_sach_bao_loi_khi_duong_dan_nhat_ky_la_thu_muc(
-    tep_cau_hinh_cli_v17: Path,
+    tep_cau_hinh_cli: Path,
 ) -> None:
-    thu_muc = tep_cau_hinh_cli_v17.parent
+    thu_muc = tep_cau_hinh_cli.parent
     tep_nhat_ky = thu_muc / "nhat_ky.log"
     tep_nhat_ky.mkdir()
 
-    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17)
+    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli)
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
@@ -304,31 +306,31 @@ def test_chay_lam_sach_bao_loi_khi_duong_dan_nhat_ky_la_thu_muc(
     assert "phải là tệp" in dong_loi
 
 
-def test_chay_lam_sach_bao_khoa_duong_dan_sai_kieu(tep_cau_hinh_cli_v17: Path) -> None:
-    cau_hinh = yaml.safe_load(tep_cau_hinh_cli_v17.read_text(encoding="utf-8"))
+def test_chay_lam_sach_bao_khoa_duong_dan_sai_kieu(tep_cau_hinh_cli: Path) -> None:
+    cau_hinh = yaml.safe_load(tep_cau_hinh_cli.read_text(encoding="utf-8"))
     cau_hinh["duong_dan"]["processed"] = 5
-    tep_cau_hinh_cli_v17.write_text(
+    tep_cau_hinh_cli.write_text(
         yaml.safe_dump(cau_hinh, allow_unicode=True), encoding="utf-8"
     )
 
-    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17)
+    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli)
 
     assert ket_qua.returncode == 1
     cac_dong_loi = ket_qua.stderr.splitlines()
     assert len(cac_dong_loi) == 1
     dong_loi = cac_dong_loi[0]
     assert dong_loi.startswith("[loi] ")
-    assert str(tep_cau_hinh_cli_v17) in dong_loi
+    assert str(tep_cau_hinh_cli) in dong_loi
     assert "duong_dan.processed" in dong_loi
 
 
-def test_chay_lam_sach_tu_choi_ten_cot_csv_trung(tep_cau_hinh_cli_v17: Path) -> None:
-    thu_muc = tep_cau_hinh_cli_v17.parent
-    bang = pd.read_csv(TEP_MAU_V17)
+def test_chay_lam_sach_tu_choi_ten_cot_csv_trung(tep_cau_hinh_cli: Path) -> None:
+    thu_muc = tep_cau_hinh_cli.parent
+    bang = pd.read_csv(TEP_HOP_NHAT_MAU)
     cot_trung = pd.DataFrame({"primaryValue": [999] * len(bang)})
     pd.concat([bang, cot_trung], axis=1).to_csv(thu_muc / "gao_hop_nhat.csv", index=False)
 
-    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17)
+    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli)
 
     assert ket_qua.returncode == 1
     cac_dong_loi = ket_qua.stderr.splitlines()
@@ -342,14 +344,14 @@ def test_chay_lam_sach_tu_choi_ten_cot_csv_trung(tep_cau_hinh_cli_v17: Path) -> 
 
 @pytest.mark.parametrize("gia_tri_sai", ["khong_phai_so", "inf"])
 def test_chay_lam_sach_neu_ten_cot_khi_usd_sai(
-    tep_cau_hinh_cli_v17: Path, gia_tri_sai: str
+    tep_cau_hinh_cli: Path, gia_tri_sai: str
 ) -> None:
-    thu_muc = tep_cau_hinh_cli_v17.parent
-    bang = pd.read_csv(TEP_MAU_V17, dtype={"primaryValue": "string"})
+    thu_muc = tep_cau_hinh_cli.parent
+    bang = pd.read_csv(TEP_HOP_NHAT_MAU, dtype={"primaryValue": "string"})
     bang.loc[0, "primaryValue"] = gia_tri_sai
     bang.to_csv(thu_muc / "gao_hop_nhat.csv", index=False)
 
-    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli_v17)
+    ket_qua = _chay_cli_lam_sach(tep_cau_hinh_cli)
 
     assert ket_qua.returncode == 1
     assert ket_qua.stdout == ""
@@ -741,45 +743,45 @@ def test_chuyen_kieu_bao_loi_khoa_sai_dinh_dang(cot: str, gia_tri: str) -> None:
         buoc.ap_dung(bang)
 
 
-def test_chuyen_kieu_noi_v10_va_v12_tren_du_lieu_mau() -> None:
+def test_chuyen_kieu_noi_giu_dong_tong_va_ghep_nguon_phu() -> None:
     cau_hinh = CauHinh.tu_tep(CAU_HINH_TEP)
-    buoc_v10 = BuocGiuDongTong.tu_cau_hinh(cau_hinh)
-    buoc_v11 = BuocChuyenKieu.tu_cau_hinh(cau_hinh)
+    buoc_tong = BuocGiuDongTong.tu_cau_hinh(cau_hinh)
+    buoc_kieu = BuocChuyenKieu.tu_cau_hinh(cau_hinh)
     truoc = nap_du_lieu(MAU)
-    sau_v10 = buoc_v10.ap_dung(truoc)
-    sau_v11 = BoLamSach.tu_cau_hinh(cau_hinh, [buoc_v10, buoc_v11]).ap_dung(truoc)
-    so_dem = thong_ke_lam_sach(truoc, sau_v11)
+    sau_tong = buoc_tong.ap_dung(truoc)
+    sau_kieu = BoLamSach.tu_cau_hinh(cau_hinh, [buoc_tong, buoc_kieu]).ap_dung(truoc)
+    so_dem = thong_ke_lam_sach(truoc, sau_kieu)
 
-    assert len(sau_v11) == len(sau_v10)
-    assert so_dem["ban_ghi_trung"] == len(truoc) - len(sau_v10)
-    assert so_dem["kieu_sai"] == 3 * len(sau_v10)
+    assert len(sau_kieu) == len(sau_tong)
+    assert so_dem["ban_ghi_trung"] == len(truoc) - len(sau_tong)
+    assert so_dem["kieu_sai"] == 3 * len(sau_tong)
     assert so_dem["gia_tri_thieu"] == int(
-        sau_v10["netWgt"].eq(0).sum() + sau_v10["qtyUnitCode"].eq(-1).sum()
+        sau_tong["netWgt"].eq(0).sum() + sau_tong["qtyUnitCode"].eq(-1).sum()
     )
-    assert sau_v11["period"].dt.day.eq(1).all()
-    pd.testing.assert_series_equal(sau_v11["ma_iso3_nuoc_nhap"], sau_v10["ma_iso3_nuoc_nhap"])
-    pd.testing.assert_series_equal(sau_v11["ma_iso3_nuoc_ban"], sau_v10["ma_iso3_nuoc_ban"])
-    pd.testing.assert_series_equal(sau_v11["giai_doan"], sau_v10["giai_doan"])
+    assert sau_kieu["period"].dt.day.eq(1).all()
+    pd.testing.assert_series_equal(sau_kieu["ma_iso3_nuoc_nhap"], sau_tong["ma_iso3_nuoc_nhap"])
+    pd.testing.assert_series_equal(sau_kieu["ma_iso3_nuoc_ban"], sau_tong["ma_iso3_nuoc_ban"])
+    pd.testing.assert_series_equal(sau_kieu["giai_doan"], sau_tong["giai_doan"])
 
-    danh_muc = BuocChuanHoaDanhMuc.tu_cau_hinh(cau_hinh).ap_dung(sau_v11)
+    danh_muc = BuocChuanHoaDanhMuc.tu_cau_hinh(cau_hinh).ap_dung(sau_kieu)
     bang_rong = BuocGhepNguonPhu.tu_cau_hinh(cau_hinh).ap_dung(danh_muc)
-    nhap_hs_chinh = sau_v11["flowCode"].eq("M") & sau_v11["cmdCode"].eq("1006")
+    nhap_hs_chinh = sau_kieu["flowCode"].eq("M") & sau_kieu["cmdCode"].eq("1006")
     assert len(bang_rong) == int(nhap_hs_chinh.sum())
     assert {"period", "thang", "co_lech_so_luong"} <= set(bang_rong.columns)
-# ---------------------------------------------------------------- BuocLapLuoiThang (V14)
+# ---------------------------------------------------------------- BuocLapLuoiThang
 
-GIAI_DOAN_V14 = {"truoc": ["2023-01", "2023-03"], "sau": ["2023-04", "2023-06"]}
+GIAI_DOAN_LUOI = {"truoc": ["2023-01", "2023-03"], "sau": ["2023-04", "2023-06"]}
 
 
 def tao_buoc_lap_luoi(ty_le_thang: float = 0.8) -> BuocLapLuoiThang:
     """Lưới 6 tháng 01–06/2023, hai giai đoạn ba tháng, ngưỡng thị phần bán 3%, xuất/nhập 1."""
     return BuocLapLuoiThang(
-        "2023-01", "2023-06", GIAI_DOAN_V14, ["truoc", "sau"], ty_le_thang, 0.03, 1.0
+        "2023-01", "2023-06", GIAI_DOAN_LUOI, ["truoc", "sau"], ty_le_thang, 0.03, 1.0
     )
 
 
 def dong_rong(thang: int, nhap: str, ban: str, gia_tri: float, tu_khai: float) -> dict:
-    """Một dòng của bảng rộng sau V13: nước nhap mua của nước ban trong tháng thang/2023."""
+    """Một dòng bảng rộng đầu vào lưới tháng: nước nhap mua của nước ban trong tháng thang/2023."""
     return {
         "period": pd.Timestamp(f"2023-{thang:02d}-01"),
         "ma_iso3_nuoc_nhap": nhap,
@@ -813,7 +815,7 @@ def bang_luoi():
     return pd.DataFrame(dong)
 
 
-def theo_nuoc_v14(bang: pd.DataFrame, cot: str) -> dict:
+def theo_nuoc_luoi(bang: pd.DataFrame, cot: str) -> dict:
     """Giá trị của một cột theo nước nhập (mỗi nước một giá trị)."""
     return bang.groupby("ma_iso3_nuoc_nhap")[cot].first().to_dict()
 
@@ -831,21 +833,21 @@ def test_lap_luoi_thang_them_dong_thang_khong_bao_cao_de_trong(bang_luoi):
 
 def test_lap_luoi_thang_ty_le_thang_khop_tinh_tay(bang_luoi):
     sau = tao_buoc_lap_luoi().ap_dung(bang_luoi)
-    assert theo_nuoc_v14(sau, "ty_le_thang_truoc")["MYS"] == 1.0
-    assert theo_nuoc_v14(sau, "ty_le_thang_sau")["MYS"] == pytest.approx(2 / 3)
-    assert theo_nuoc_v14(sau, "ty_le_thang_sau")["PHL"] == 1.0
+    assert theo_nuoc_luoi(sau, "ty_le_thang_truoc")["MYS"] == 1.0
+    assert theo_nuoc_luoi(sau, "ty_le_thang_sau")["MYS"] == pytest.approx(2 / 3)
+    assert theo_nuoc_luoi(sau, "ty_le_thang_sau")["PHL"] == 1.0
 
 
 def test_lap_luoi_thang_chon_mau_va_trang_thai(bang_luoi):
     buoc = tao_buoc_lap_luoi()
     sau = buoc.ap_dung(bang_luoi)
-    assert theo_nuoc_v14(sau, "trang_thai_bao_cao") == {
+    assert theo_nuoc_luoi(sau, "trang_thai_bao_cao") == {
         "IND": "xuat_khau_chinh",
         "MYS": "thieu_thang",
         "PHL": "vao_mau",
         "THA": "xuat_khau_chinh",
     }
-    assert theo_nuoc_v14(sau, "nuoc_trong_mau") == {
+    assert theo_nuoc_luoi(sau, "nuoc_trong_mau") == {
         "IND": False, "MYS": False, "PHL": True, "THA": False
     }
     assert buoc.ds_nuoc_xuat_khau_chinh == ["IND", "THA"]
@@ -854,12 +856,12 @@ def test_lap_luoi_thang_chon_mau_va_trang_thai(bang_luoi):
 def test_lap_luoi_thang_thieu_mot_thang_van_vao_mau_khi_tren_nguong(bang_luoi):
     # MYS có 2/3 tháng ở giai đoạn sau: ngưỡng 0.6 thì vẫn vào mẫu, như Philippines thiếu 10/2025
     sau = tao_buoc_lap_luoi(ty_le_thang=0.6).ap_dung(bang_luoi)
-    assert theo_nuoc_v14(sau, "trang_thai_bao_cao")["MYS"] == "vao_mau"
+    assert theo_nuoc_luoi(sau, "trang_thai_bao_cao")["MYS"] == "vao_mau"
 
 
 def test_lap_luoi_thang_thi_phan_ban_khop_tinh_tay(bang_luoi):
     sau = tao_buoc_lap_luoi().ap_dung(bang_luoi)
-    thi_phan = theo_nuoc_v14(sau, "thi_phan_ban")
+    thi_phan = theo_nuoc_luoi(sau, "thi_phan_ban")
     assert thi_phan["IND"] == pytest.approx(1200 / 2262)
     assert thi_phan["THA"] == pytest.approx(306 / 2262)
     assert thi_phan["PHL"] == 0.0
@@ -868,15 +870,15 @@ def test_lap_luoi_thang_thi_phan_ban_khop_tinh_tay(bang_luoi):
 def test_lap_luoi_thang_xuat_khau_chinh_dung_so_guong_khi_khong_tu_khai(bang_luoi):
     # THA không tự khai xuất khẩu: các nước khác khai nhập từ THA 306, THA nhập 6 → 51 lần
     sau = tao_buoc_lap_luoi().ap_dung(bang_luoi)
-    assert theo_nuoc_v14(sau, "ban_chia_nhap")["THA"] == pytest.approx(51.0)
-    assert theo_nuoc_v14(sau, "la_nuoc_xuat_khau_chinh")["THA"]
+    assert theo_nuoc_luoi(sau, "ban_chia_nhap")["THA"] == pytest.approx(51.0)
+    assert theo_nuoc_luoi(sau, "la_nuoc_xuat_khau_chinh")["THA"]
 
 
 def test_lap_luoi_thang_so_tu_khai_uu_tien_hon_so_guong(bang_luoi):
     bang = bang_luoi.copy()
     bang.loc[bang["ma_iso3_nuoc_nhap"] == "THA", "xuat_chia_nhap"] = 0.5
     sau = tao_buoc_lap_luoi().ap_dung(bang)
-    assert not theo_nuoc_v14(sau, "la_nuoc_xuat_khau_chinh")["THA"]
+    assert not theo_nuoc_luoi(sau, "la_nuoc_xuat_khau_chinh")["THA"]
 
 
 def test_lap_luoi_thang_dem_gia_tri_thieu_qua_bo_lam_sach(bang_luoi):
@@ -927,7 +929,7 @@ def test_lap_luoi_thang_ky_khong_doc_duoc_bao_loi(bang_luoi):
 
 def test_lap_luoi_thang_giai_doan_xet_khong_co_bao_loi():
     with pytest.raises(CauHinhError, match="giua"):
-        BuocLapLuoiThang("2023-01", "2023-06", GIAI_DOAN_V14, ["giua"], 0.8, 0.03, 1.0)
+        BuocLapLuoiThang("2023-01", "2023-06", GIAI_DOAN_LUOI, ["giua"], 0.8, 0.03, 1.0)
 
 
 def test_lap_luoi_thang_tu_cau_hinh_doc_dung_khoa():
@@ -949,7 +951,7 @@ def test_lap_luoi_thang_tu_cau_hinh_thieu_khoa_bao_loi():
         BuocLapLuoiThang.tu_cau_hinh(cau_hinh)
 
 
-# ---------------- V12, V13 (Huyền)
+# ---------------- BuocChuanHoaDanhMuc, BuocGhepNguonPhu, BuocHieuChinhKhoiLuong
 # Dữ liệu dựng ngay trong tệp (vài dòng, đáp số tính tay), không cần thư mục data/.
 
 
