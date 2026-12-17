@@ -330,13 +330,12 @@ def kiem_tra_bang(
     ten: str,
 ) -> None:
     """Kiểm tra cấu trúc bảng và các cột cần ít nhất một giá trị.
-
-    Tham so:
+    Tham số:
         bang: bảng cần kiểm.
         cot_bat_buoc: cột phải có trong bảng.
         cot_can_gia_tri: cột phải có và chứa ít nhất một giá trị không thiếu.
         ten: tên công đoạn dùng trong thông báo lỗi.
-    Ngoai le:
+    Ngoại lệ:
         DuLieuKhongHopLeError: khi bảng rỗng, thiếu cột, trùng tên cột hoặc cột toàn thiếu.
     """
     if len(bang.index) == 0:
@@ -371,12 +370,11 @@ class BuocLamSach(ABC):
     @abstractmethod
     def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
         """Áp dụng bước làm sạch lên bảng.
-
-        Tham so:
+        Tham số:
             df: bảng đầu vào của bước.
-        Tra ve:
+        Trả về:
             Bảng sau khi thực hiện bước làm sạch.
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: khi bảng không đáp ứng yêu cầu của bước.
         """
 
@@ -388,12 +386,11 @@ class BuocLamSach(ABC):
         cot_can_gia_tri: Sequence[str] = (),
     ) -> None:
         """Kiểm tra riêng sự hiện diện của cột và yêu cầu có dữ liệu.
-
-        Tham so:
+        Tham số:
             bang: bảng đầu vào của bước.
             cot_can_co: cột phải có trong bảng, có thể toàn giá trị thiếu.
             cot_can_gia_tri: cột phải có và chứa ít nhất một giá trị không thiếu.
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: khi cấu trúc bảng hoặc cột cần dùng không hợp lệ.
         """
         kiem_tra_bang(bang, cot_can_co, cot_can_gia_tri, self.ten)
@@ -401,11 +398,10 @@ class BuocLamSach(ABC):
     @staticmethod
     def ghi_thong_ke(bang: pd.DataFrame, **so_dem: int) -> pd.DataFrame:
         """Gắn số ô hoặc dòng vừa xử lý vào bảng kết quả của bước.
-
-        Tham so:
+        Tham số:
             bang: bảng kết quả của bước.
             so_dem: số đếm theo khóa của BaoCaoLamSach, chỉ ghi phần xử lý ở bước này.
-        Tra ve:
+        Trả về:
             Bảng kết quả có kèm số đếm.
         """
         bang.attrs[KHOA_THONG_KE_LAM_SACH] = so_dem
