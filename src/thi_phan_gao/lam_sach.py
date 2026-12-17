@@ -275,9 +275,6 @@ class BuocGiuDongTong(BuocLamSach):
         return self.ghi_thong_ke(ket_qua, ban_ghi_trung=len(bang) - len(ket_qua))
 
 
-# ======================================================================
-# KHOI: BuocChuyenKieu (lop con BuocLamSach) | Phu trach: Hieu | Viec: V11
-# ======================================================================
 class BuocChuyenKieu(BuocLamSach):
     """Chuẩn hóa kỳ, mã nước và số lượng sau bước giữ dòng gộp."""
 
@@ -288,12 +285,11 @@ class BuocChuyenKieu(BuocLamSach):
         self, ma_don_vi_kg: int, ma_don_vi_thieu: int, ty_le_lech_so_luong: float
     ) -> None:
         """Lưu các quy tắc dùng khi chuẩn hóa số lượng.
-
-        Tham so:
+        Tham số:
             ma_don_vi_kg: mã Comtrade chỉ lượng tính theo kg.
             ma_don_vi_thieu: mã Comtrade chỉ lượng không có đơn vị xác định.
             ty_le_lech_so_luong: ngưỡng lệch tương đối so với khối lượng ròng.
-        Ngoai le:
+        Ngoại lệ:
             CauHinhError: khi mã hoặc ngưỡng không hợp lệ.
         """
         if (
@@ -321,12 +317,11 @@ class BuocChuyenKieu(BuocLamSach):
     @classmethod
     def tu_cau_hinh(cls, cau_hinh: CauHinh) -> BuocChuyenKieu:
         """Dựng bước chuyển kiểu từ mã đơn vị và ngưỡng trong cấu hình.
-
-        Tham so:
+        Tham số:
             cau_hinh: cấu hình của đồ án.
-        Tra ve:
+        Trả về:
             Bước chuyển kiểu đã nạp tham số.
-        Ngoai le:
+        Ngoại lệ:
             CauHinhError: khi thiếu hoặc sai cấu hình.
         """
         try:
@@ -379,13 +374,12 @@ class BuocChuyenKieu(BuocLamSach):
 
     def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
         """Chuẩn hóa kiểu và gắn cờ lệch số lượng trên một bảng mới.
-
-        Tham so:
+        Tham số:
             bang: các giao dịch sau bước giữ dòng gộp.
-        Tra ve:
+        Trả về:
             Cùng các dòng, với kỳ đầu tháng, mã ba chữ số, số lượng đã chuẩn hóa,
             cột thang, cờ co_lech_so_luong và hai số đếm kieu_sai, gia_tri_thieu.
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: khi thiếu cột, bảng rỗng hoặc có khóa sai định dạng.
         """
         self.kiem_tra_cot(bang, self.COT_BAT_BUOC, cot_can_gia_tri=("period",))
@@ -435,10 +429,6 @@ class BuocChuyenKieu(BuocLamSach):
         )
 
 
-# ======================================================================
-# KHOI: BuocChuanHoaDanhMuc (lop con BuocLamSach) | Phu trach: Huyen | Viec: V12
-# Can co (muc 10.2): cai de ap_dung
-# ======================================================================
 KHOA_GHEP = ["period", "ma_iso3_nuoc_nhap", "ma_iso3_nuoc_ban"]
 COT_TUY_CHON = ["su_kien_hieu_luc"]
 COT_GIU = [
@@ -477,8 +467,8 @@ class KiemDauVaoMixin:
 
     def kiem_dau_vao(self, bang: pd.DataFrame) -> None:
         """Kiểm tra bảng không rỗng và có đủ mọi cột bắt buộc.
-        Tham so: bang: Bảng dữ liệu cần kiểm tra.
-        Ngoai le: BangRongError: Khi bảng rỗng.
+        Tham số: bang: Bảng dữ liệu cần kiểm tra.
+        Ngoại lệ: BangRongError: Khi bảng rỗng.
                   ThieuCotError: Khi thiếu cột trong ``COT_BAT_BUOC``."""
         ten_lop = type(self).__name__
         if bang.empty:
@@ -490,8 +480,8 @@ class KiemDauVaoMixin:
     @staticmethod
     def la_dung(cot: pd.Series) -> pd.Series:
         """Chuẩn hóa cột cờ (bool, chuỗi ``'true'``/``'false'``, NaN) về kiểu ``bool``.
-        Tham so: cot: Cột cờ cần chuẩn hóa (ví dụ ``isNetWgtEstimated``).
-        Tra ve: Series kiểu ``bool`` cùng chỉ số (giá trị thiếu quy ước ``False``)."""
+        Tham số: cot: Cột cờ cần chuẩn hóa (ví dụ ``isNetWgtEstimated``).
+        Trả về: Series kiểu ``bool`` cùng chỉ số (giá trị thiếu quy ước ``False``)."""
         return cot.astype(str).str.strip().str.lower().eq("true")
 
 
@@ -508,7 +498,7 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
         nhan_nguon_khac: str = "NGUON_KHAC",
     ) -> None:
         """Khởi tạo bước chuẩn hóa danh mục.
-        Tham so:
+        Tham số:
             ma_doi_tac_vung: Danh sách mã Comtrade đối tác vùng (``danh_muc.ma_doi_tac_vung``).
             nhan_nguon_khac: Nhãn thay thế ở cột ``nguon_cung`` (mặc định ``"NGUON_KHAC"``).
         """
@@ -525,11 +515,11 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
         return "chuan_hoa_danh_muc"
 
     @classmethod
-    def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocChuanHoaDanhMuc":
+    def tu_cau_hinh(cls, cau_hinh: Mapping) -> BuocChuanHoaDanhMuc:
         """Dựng đối tượng từ mục ``danh_muc`` trong ``cau_hinh.yaml``.
-        Tham so: cau_hinh: Đối tượng cấu hình truy cập theo khóa.
-        Tra ve: Đối tượng ``BuocChuanHoaDanhMuc`` đã nạp đủ tham số.
-        Ngoai le: CauHinhError: Khi thiếu khóa cấu hình bắt buộc."""
+        Tham số: cau_hinh: Đối tượng cấu hình truy cập theo khóa.
+        Trả về: Đối tượng ``BuocChuanHoaDanhMuc`` đã nạp đủ tham số.
+        Ngoại lệ: CauHinhError: Khi thiếu khóa cấu hình bắt buộc."""
         try:
             muc = cau_hinh["danh_muc"]
             return cls(
@@ -548,10 +538,10 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
 
     def _la_quoc_gia(self, bang: pd.DataFrame, la_nhap: pd.Series) -> pd.Series:
         """Xác định các dòng có đối tác là quốc gia (không thuộc mã vùng).
-        Tham so:
+        Tham số:
             bang: Bảng dữ liệu đã chuẩn hóa kiểu.
             la_nhap: Mặt nạ boolean đánh dấu dòng nhập khẩu.
-        Tra ve: Series kiểu ``bool``, True khi đối tác có ISO-3 và không nằm trong mã vùng."""
+        Trả về: Series kiểu ``bool``, True khi đối tác có ISO-3 và không nằm trong mã vùng."""
         if "ma_iso3_nuoc_nhap" in bang.columns:
             iso_doi_tac = bang["ma_iso3_nuoc_ban"].where(la_nhap, bang["ma_iso3_nuoc_nhap"])
         else:
@@ -561,10 +551,10 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
 
     def _co_so_gia(self, bang: pd.DataFrame, la_nhap: pd.Series) -> np.ndarray:
         """Xác định cơ sở giá ``CIF``/``FOB`` của ``primaryValue`` (nhập: CIF, xuất: FOB).
-        Tham so:
+        Tham số:
             bang: Bảng dữ liệu đầu vào.
             la_nhap: Mặt nạ boolean đánh dấu dòng nhập khẩu.
-        Tra ve: Mảng chuỗi gồm ``"CIF"``, ``"FOB"`` hoặc ``"khac"``."""
+        Trả về: Mảng chuỗi gồm ``"CIF"``, ``"FOB"`` hoặc ``"khac"``."""
         gia_tri = pd.to_numeric(bang["primaryValue"], errors="coerce")
 
         if "cifvalue" in bang.columns:
@@ -587,9 +577,9 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
 
     def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
         """Thêm ``doi_tac_la_quoc_gia``, ``nguon_cung`` và ``co_so_gia`` (gộp đối tác vùng).
-        Tham so: bang: Bảng sau ``BuocChuyenKieu`` (không bị sửa tại chỗ).
-        Tra ve: Bảng mới có thêm ba cột chuẩn hóa danh mục.
-        Ngoai le:
+        Tham số: bang: Bảng sau ``BuocChuyenKieu`` (không bị sửa tại chỗ).
+        Trả về: Bảng mới có thêm ba cột chuẩn hóa danh mục.
+        Ngoại lệ:
             BangRongError: Khi bảng đầu vào rỗng.
             ThieuCotError: Khi thiếu cột trong ``COT_BAT_BUOC``."""
         self.kiem_dau_vao(bang)
@@ -621,10 +611,6 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
         )
 
 
-# ======================================================================
-# KHOI: BuocGhepNguonPhu (lop con BuocLamSach) | Phu trach: Huyen | Viec: V12
-# Can co (muc 10.2): cai de ap_dung
-# ======================================================================
 class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
     """Chuyển bảng dài 3 nguồn thành bảng rộng giữ các dòng nhập khẩu mã chính (1006).
     Ghép thêm cột từ nhập khẩu mã phụ (100630) và xuất khẩu mã chính (1006) theo cùng cặp 
@@ -648,8 +634,7 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
         ty_so_xuat_nhap_toi_thieu: float = 1.0,
     ) -> None:
         """Khởi tạo bước ghép nguồn phụ.
-
-        Tham so:
+        Tham số:
             ma_chinh: Mã HS bảng chính (nhập khẩu), mặc định ``"1006"``.
             ma_phu: Mã HS nguồn phụ nhập khẩu (gạo xát/trắng), mặc định ``"100630"``.
             ty_so_xuat_nhap_toi_thieu: Ngưỡng cán cân xuất/nhập để xác định nước xuất khẩu ròng
@@ -666,11 +651,11 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
         return "ghep_nguon_phu"
 
     @classmethod
-    def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocGhepNguonPhu":
+    def tu_cau_hinh(cls, cau_hinh: Mapping) -> BuocGhepNguonPhu:
         """Dựng đối tượng từ mục ``du_lieu`` và ``nguong`` trong ``cau_hinh.yaml``.
-        Tham so: cau_hinh: Đối tượng cấu hình truy cập theo khóa như từ điển.
-        Tra ve: Đối tượng ``BuocGhepNguonPhu`` đã nạp đủ tham số.
-        Ngoai le: CauHinhError: Khi thiếu khóa cấu hình bắt buộc."""
+        Tham số: cau_hinh: Đối tượng cấu hình truy cập theo khóa như từ điển.
+        Trả về: Đối tượng ``BuocGhepNguonPhu`` đã nạp đủ tham số.
+        Ngoại lệ: CauHinhError: Khi thiếu khóa cấu hình bắt buộc."""
         try:
             dl = cau_hinh["du_lieu"]
             nguong = cau_hinh["nguong"]
@@ -684,8 +669,7 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
     
     def __repr__(self) -> str:
         """Trả về chuỗi biểu diễn đối tượng dạng lời gọi khởi tạo.
-
-        Tra ve:
+        Trả về:
             str: Chuỗi mô tả ``ma_chinh``, ``ma_phu`` và ``ty_so_xuat_nhap_toi_thieu``.
         """
         return (
@@ -696,12 +680,10 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
     @staticmethod
     def kiem_tra_khoa(bang: pd.DataFrame, ten_nguon: str) -> None:
         """Kiểm tra khóa ghép ``KHOA_GHEP`` là duy nhất trong từng nguồn.
-
-        Tham so:
+        Tham số:
             bang (pd.DataFrame): Bảng dữ liệu của một nguồn riêng lẻ.
             ten_nguon (str): Tên nguồn để đưa vào thông báo lỗi khi phát hiện trùng khóa.
-
-        Ngoai le:
+        Ngoại lệ:
             KhoaTrungError: Khi tồn tại ít nhất hai dòng trùng khóa ghép.
         """
         so_trung = int(bang.duplicated(KHOA_GHEP).sum())
@@ -710,14 +692,11 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
 
     def _tach_nguon(self, bang: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
         """Tách bảng dài thành 3 bảng con (nhập chính, nhập phụ, xuất chính) và kiểm khóa.
-
-        Tham so:
+        Tham số:
             bang (pd.DataFrame): Bảng dữ liệu dài đã chuẩn hóa danh mục.
-
-        Tra ve:
+        Trả về:
             tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]: Bộ ba ``(chinh, phu, xuat)``.
-
-        Ngoai le:
+        Ngoại lệ:
             BangRongError: Khi không có dòng nhập khẩu mã chính (``ma_chinh``).
             KhoaTrungError: Khi một trong ba bảng con bị trùng khóa ``KHOA_GHEP``.
         """
@@ -739,15 +718,12 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
 
     def _gan_can_can_thuong_mai(self, chinh: pd.DataFrame, xuat: pd.DataFrame) -> pd.DataFrame:
         """Tính tỷ số xuất/nhập cả kỳ theo từng nước và gắn cờ nước xuất khẩu ròng.
-
         Giữ ``NaN`` ở cột ``xuat_chia_nhap`` với nước không tự khai xuất khẩu để
         ``BuocLapLuoiThang`` ở bước sau tự dự phòng sang số gương.
-
-        Tham so:
+        Tham số:
             chinh (pd.DataFrame): Bảng dòng nhập khẩu mã chính.
             xuat (pd.DataFrame): Bảng dòng xuất khẩu mã chính.
-
-        Tra ve:
+        Trả về:
             pd.DataFrame: Bảng ``chinh`` được bổ sung hai cột ``xuat_chia_nhap`` (float)
             và ``la_xuat_khau_rong`` (bool).
         """
@@ -761,11 +737,9 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
 
     def _chon_cot_chinh(self, chinh: pd.DataFrame) -> pd.DataFrame:
         """Lọc giữ các cột cần thiết (``COT_GIU``, ``COT_TUY_CHON``) và chuẩn hóa tên cột nước.
-
-        Tham so:
+        Tham số:
             chinh (pd.DataFrame): Bảng nhập khẩu mã chính sau khi gắn cán cân thương mại.
-
-        Tra ve:
+        Trả về:
             pd.DataFrame: Bảng gọn chỉ còn cột dùng cho các bước sau, đã đổi ``ten_nuoc_bao_cao``
             thành ``ten_nuoc_nhap`` và ``ten_doi_tac`` thành ``ten_nuoc_ban``.
         """
@@ -777,14 +751,11 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
 
     def _ghep_100630(self, chinh: pd.DataFrame, phu: pd.DataFrame) -> tuple[pd.DataFrame, int]:
         """Ghép số liệu nhập khẩu mã phụ (100630) vào bảng chính theo khóa ``KHOA_GHEP``.
-
         Dòng có mã 1006 nhưng vắng mã 100630 được điền ``0.0`` cho giá trị và khối lượng.
-
-        Tham so:
+        Tham số:
             chinh (pd.DataFrame): Bảng nhập khẩu mã chính đã chọn cột.
             phu (pd.DataFrame): Bảng nhập khẩu mã phụ (100630).
-
-        Tra ve:
+        Trả về:
             tuple[pd.DataFrame, int]: ``(ket_qua, so_mo_coi)``, gồm bảng sau khi ghép thêm
             ``gia_tri_100630``, ``kl_100630``, ``kl_100630_uoc_tinh``, ``co_dong_100630`` và số dòng
             mã phụ không khớp được.
@@ -812,13 +783,10 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
 
     def _he_so_xuat_nam(self, xuat: pd.DataFrame) -> pd.DataFrame:
         """Tính hệ số quy đổi khối lượng khai thật (kg/USD) của nước xuất theo từng năm.
-
         Chỉ dùng các giao dịch xuất khẩu có khối lượng, giá trị dương và không bị ước tính.
-
-        Tham so:
+        Tham số:
             xuat (pd.DataFrame): Bảng dòng xuất khẩu mã chính.
-
-        Tra ve:
+        Trả về:
             pd.DataFrame: Bảng gồm khóa ``KHOA_NAM`` (``ma_iso3_nuoc_nhap``, ``ma_iso3_nuoc_ban``,
             ``nam``) và cột ``he_so_xuat_nam`` (float); trả bảng rỗng đúng cột nếu không có dòng.
         """
@@ -836,12 +804,10 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
 
     def _ghep_xuat(self, ket_qua: pd.DataFrame, xuat: pd.DataFrame) -> pd.DataFrame:
         """Ghép số liệu xuất khẩu đối ứng theo tháng và hệ số xuất khẩu khai thật theo năm.
-
-        Tham so:
+        Tham số:
             ket_qua (pd.DataFrame): Bảng nhập khẩu sau bước ghép mã phụ.
             xuat (pd.DataFrame): Bảng dòng xuất khẩu mã chính.
-
-        Tra ve:
+        Trả về:
             pd.DataFrame: Bảng được bổ sung ``gia_tri_xuat``, ``kl_xuat``, ``kl_xuat_uoc_tinh``,
             ``co_dong_xuat`` và ``he_so_xuat_nam``.
         """
@@ -875,15 +841,12 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
 
     def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
         """Dựng bảng rộng từ bảng dài ba nguồn mà không sửa bảng đầu vào.
-
-        Tham so:
+        Tham số:
             bang: Bảng dài đã chuẩn hóa danh mục, chứa cột ``flowCode``, ``cmdCode`` và khóa ghép.
-
-        Tra ve:
+        Trả về:
             Bảng rộng một dòng cho mỗi bộ ``(period, ma_iso3_nuoc_nhap, ma_iso3_nuoc_ban)`` của
             nhập khẩu mã chính, bổ sung các cột từ mã phụ (100630) và xuất khẩu mã chính (1006).
-
-        Ngoai le:
+        Ngoại lệ:
             BangRongError: Khi bảng đầu vào rỗng hoặc không có dòng nhập khẩu mã chính.
             ThieuCotError: Khi thiếu cột bắt buộc.
             KhoaTrungError: Khi tồn tại khóa ghép trùng lặp ở bất kỳ nguồn nào.
@@ -904,13 +867,8 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
         return ket_qua
 
 
-# ======================================================================
-# KHOI: BuocHieuChinhKhoiLuong (lop con BuocLamSach) | Phu trach: Huyen | Viec: V13
-# Can co (muc 10.2): cai de ap_dung
-# ======================================================================
 class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
     """Hiệu chỉnh khối lượng theo thứ tự ưu tiên khai thật và gắn cờ ngoại lai Tukey.
-
     Thứ tự ưu tiên tính ``kl_dung`` (kg):
     1. Khối lượng nước nhập khẩu khai thật (``netWgt > 0`` và không bị UN ước tính).
     2. Giá trị nhập khẩu nhân ``he_so_xuat_nam`` (khối lượng/USD khai thật phía nước xuất cùng năm).
@@ -922,8 +880,7 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
 
     def __init__(self, he_so_tukey: float = 1.5) -> None:
         """Khởi tạo bước hiệu chỉnh khối lượng và lọc ngoại lai đơn giá.
-
-        Tham so:
+        Tham số:
             he_so_tukey (float): Hệ số mở rộng ``k`` trong hàng rào Tukey (mặc định ``1.5``).
         """
         super().__init__()
@@ -936,16 +893,13 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
         return "hieu_chinh_khoi_luong"
 
     @classmethod
-    def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocHieuChinhKhoiLuong":
+    def tu_cau_hinh(cls, cau_hinh: Mapping) -> BuocHieuChinhKhoiLuong:
         """Dựng đối tượng từ mục ``nguong.he_so_tukey`` trong ``cau_hinh.yaml``.
-
-        Tham so:
+        Tham số:
             cau_hinh (Mapping): Đối tượng cấu hình truy cập theo khóa như từ điển.
-
-        Tra ve:
+        Trả về:
             BuocHieuChinhKhoiLuong: Đối tượng đã nạp hệ số Tukey từ cấu hình.
-
-        Ngoai le:
+        Ngoại lệ:
             CauHinhError: Khi thiếu khóa cấu hình bắt buộc.
         """
         try:
@@ -956,8 +910,7 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
     @property
     def hang_rao(self) -> tuple[float, float] | None:
         """Lấy cặp ngưỡng đơn giá hợp lệ đã tính ở lần chạy ``ap_dung`` gần nhất.
-
-        Tra ve:
+        Trả về:
             tuple[float, float] | None: Cặp ``(nguong_duoi, nguong_tren)`` tính bằng USD/tấn,
             hoặc ``None`` nếu chưa chạy hoặc không đủ mẫu tính hàng rào.
         """
@@ -965,8 +918,7 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
 
     def __repr__(self) -> str:
         """Trả về chuỗi biểu diễn đối tượng dạng lời gọi khởi tạo.
-
-        Tra ve:
+        Trả về:
             str: Chuỗi mô tả ``he_so_tukey``.
         """
         return f"BuocHieuChinhKhoiLuong(he_so_tukey={self.he_so_tukey!r})"
@@ -979,14 +931,12 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
         cot_uoc_tinh: str = "isNetWgtEstimated",
     ) -> tuple[pd.Series, pd.Series]:
         """Chọn khối lượng dùng được (kg) theo ưu tiên: nhập thật -> quy đổi từ xuất -> thiếu.
-
-        Tham so:
+        Tham số:
             bang (pd.DataFrame): Bảng rộng sau ``BuocGhepNguonPhu``.
             gia_tri (pd.Series): Cột giá trị nhập (USD) kiểu số, cùng mã hàng với ``cot_kl``.
             cot_kl (str): Tên cột khối lượng gốc (``netWgt`` của mã 1006 hoặc ``kl_100630``).
             cot_uoc_tinh (str): Tên cột cờ ước tính đi kèm ``cot_kl``.
-
-        Tra ve:
+        Trả về:
             tuple[pd.Series, pd.Series]: ``(kl_dung, nguon_kl)``, gồm Series khối lượng dùng được
             (float, ``NaN`` nếu thiếu) và Series nguồn (``"nhap_khau"``, ``"xuat_khau"``,
             ``"thieu"``).
@@ -1010,11 +960,9 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
 
     def _tinh_hang_rao(self, don_gia: pd.Series) -> tuple[float, float] | None:
         """Tính khoảng đơn giá hợp lệ (USD/tấn) theo hàng rào Tukey trên thang logarit.
-
-        Tham so:
+        Tham số:
             don_gia (pd.Series): Cột đơn giá nhập khẩu (USD/tấn).
-
-        Tra ve:
+        Trả về:
             tuple[float, float] | None: Cặp ``(nguong_duoi, nguong_tren)``, hoặc ``None`` nếu
             có ít hơn ``SO_DON_GIA_TOI_THIEU`` (4) đơn giá dương.
         """
@@ -1031,14 +979,11 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
 
     def _don_gia_hop_le(self, don_gia: pd.Series) -> pd.Series:
         """Kiểm tra từng dòng xem đơn giá có nằm trong khoảng hợp lệ của hàng rào Tukey hay không.
-
         Cập nhật thuộc tính ``_hang_rao``; nếu không đủ mẫu tính hàng rào thì mọi đơn giá ``> 0``
         đều được xem là hợp lệ.
-
-        Tham so:
+        Tham số:
             don_gia (pd.Series): Cột đơn giá nhập khẩu (USD/tấn).
-
-        Tra ve:
+        Trả về:
             pd.Series: Mặt nạ boolean (dtype ``bool``), ``True`` nếu đơn giá hợp lệ.
         """
         self._hang_rao = self._tinh_hang_rao(don_gia)
@@ -1048,15 +993,12 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
 
     def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
         """Thêm ``kl_dung``, ``nguon_kl``, ``don_gia`` và ``don_gia_hop_le`` mà không sửa cột gốc.
-
-        Tham so:
+        Tham số:
             bang (pd.DataFrame): Bảng rộng sau ``BuocGhepNguonPhu`` (không bị sửa tại chỗ).
-
-        Tra ve:
+        Trả về:
             pd.DataFrame: Bảng mới bổ sung bốn cột khối lượng và đơn giá đã hiệu chỉnh; nếu bảng có
             ``kl_100630_uoc_tinh`` thì thêm ``kl_100630_dung`` và ``nguon_kl_100630``.
-
-        Ngoai le:
+        Ngoại lệ:
             BangRongError: Khi bảng đầu vào rỗng.
             ThieuCotError: Khi thiếu cột trong ``COT_BAT_BUOC``.
         """
@@ -1095,20 +1037,15 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
         return ket_qua
 
 
-# ======================================================================
-# KHOI: BuocLapLuoiThang (lop con BuocLamSach) | Phu trach: Phong | Viec: V14
-# Can co (muc 10.2): cai de ap_dung
-# ======================================================================
 class BuocLapLuoiThang(BuocLamSach):
     """Lập lưới đủ tháng cho mỗi nước nhập, đo độ phủ báo cáo và chọn nước vào mẫu (mục 6.1).
-
     Tháng một nước không báo cáo được thêm thành một dòng trống (giá trị thiếu, không điền 0).
     Nước xuất khẩu chính là nước xuất khẩu ròng (theo số tự khai, thiếu thì theo số gương) và có
     thị phần bán từ ngưỡng WTO; nước này không được tính là bên mua.
     """
 
     COT_BAT_BUOC = ("period", "ma_iso3_nuoc_nhap", "ma_iso3_nuoc_ban", "primaryValue")
-    COT_TY_SO_TU_KHAI = "xuat_chia_nhap"  # do BuocGhepNguonPhu (V12) tạo, NaN nếu nước không khai
+    COT_TY_SO_TU_KHAI = "xuat_chia_nhap"  # do BuocGhepNguonPhu tạo, NaN nếu nước không khai
     COT_THEO_NUOC = ("ten_nuoc_nhap", "nhom_thu_nhap", "vung")  # thuộc tính cố định của nước nhập
     NHAN_MAC_DINH: ClassVar[dict[str, str]] = {
         "vao_mau": "vao_mau",
@@ -1388,19 +1325,15 @@ class BuocLapLuoiThang(BuocLamSach):
         return self.ghi_thong_ke(ket_qua, gia_tri_thieu=len(dong_trong))
 
 
-# ======================================================================
-# KHOI: thong ke danh muc khi tich hop | Phu trach: Hieu | Viec: V17
-# ======================================================================
 class _BuocChuanHoaDanhMucCoThongKe(BuocChuanHoaDanhMuc):
-    """Dùng kết quả V12 để ghi số dòng đổi nguồn cung cho báo cáo V17."""
+    """Dùng kết quả BuocChuanHoaDanhMuc để ghi số dòng đổi nguồn cung vào thống kê làm sạch."""
 
     def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
         """Ghi số dòng nhập được gộp vào nguồn khác trước khi ghép các mã HS.
-
-        Tham so:
+        Tham số:
             bang: bảng giao dịch đã chuyển kiểu, có cột flowCode.
-        Tra ve:
-            Bảng do V12 tạo kèm bộ đếm danh_muc_chuan_hoa.
+        Trả về:
+            Bảng do BuocChuanHoaDanhMuc tạo, kèm bộ đếm danh_muc_chuan_hoa.
         """
         ket_qua = super().ap_dung(bang)
         la_nhap = ket_qua["flowCode"].eq(self.DONG_NHAP)
@@ -1408,10 +1341,6 @@ class _BuocChuanHoaDanhMucCoThongKe(BuocChuanHoaDanhMuc):
         return self.ghi_thong_ke(ket_qua, danh_muc_chuan_hoa=int(nguon_khac.sum()))
 
 
-# ======================================================================
-# KHOI: BoLamSach | Phu trach: Hieu | Viec: V08
-# Can co (muc 10.2): quan he chua danh sach BuocLamSach; @classmethod tu_cau_hinh
-# ======================================================================
 class BoLamSach:
     """Chạy lần lượt các bước làm sạch trên bản sao của bảng."""
 
@@ -1426,8 +1355,7 @@ class BoLamSach:
         cot_can_gia_tri: Sequence[str] | None = None,
     ) -> None:
         """Lưu thứ tự chạy và yêu cầu đối với bảng ban đầu.
-
-        Tham so:
+        Tham số:
             cac_buoc: các bước theo thứ tự chạy.
             cot_bat_buoc: danh sách cột phải có ngay từ đầu.
             cot_can_gia_tri: cột phải có ít nhất một giá trị. Mặc định là các cột bắt buộc.
@@ -1443,13 +1371,12 @@ class BoLamSach:
         cls, cau_hinh: CauHinh, cac_buoc: Iterable[BuocLamSach] = ()
     ) -> BoLamSach:
         """Dựng bộ làm sạch theo lược đồ Comtrade trong cấu hình.
-
-        Tham so:
+        Tham số:
             cau_hinh: cấu hình có danh sách cột Comtrade bắt buộc.
             cac_buoc: các bước làm sạch đã khởi tạo, theo thứ tự chạy.
-        Tra ve:
+        Trả về:
             Bộ làm sạch kiểm cột nhận diện và giá trị giao dịch trước khi chạy.
-        Ngoai le:
+        Ngoại lệ:
             CauHinhError: khi cấu hình thiếu danh sách cột Comtrade hợp lệ.
         """
         du_lieu = cau_hinh["du_lieu"]
@@ -1461,12 +1388,11 @@ class BoLamSach:
     @classmethod
     def day_du(cls, cau_hinh: CauHinh) -> BoLamSach:
         """Dựng chuỗi chuyển bảng hợp nhất thành bảng giao dịch sạch.
-
-        Tham so:
+        Tham số:
             cau_hinh: cấu hình của sáu bước làm sạch.
-        Tra ve:
+        Trả về:
             Bộ làm sạch và thống kê số ô hoặc dòng đã xử lý.
-        Ngoai le:
+        Ngoại lệ:
             CauHinhError: khi thiếu mục cấu hình cần dùng hoặc giá trị không hợp lệ.
         """
         try:
@@ -1499,19 +1425,19 @@ class BoLamSach:
 
     def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
         """Kiểm tra đầu vào và chuyển kết quả tuần tự qua các bước làm sạch.
-
-        Tham so:
+        Tham số:
             df: bảng đầu vào của giai đoạn làm sạch.
-        Tra ve:
+        Trả về:
             Bảng mới, có kèm số đếm của lần chạy.
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: khi bảng, kiểu kết quả hoặc số đếm không hợp lệ.
         """
         kiem_tra_bang(df, self._cot_bat_buoc, self._cot_can_gia_tri, "Làm sạch")
         bang = df.copy(deep=True)
         if "primaryValue" in self._cot_can_gia_tri:
             bang["primaryValue"] = self._doc_so_huu_han(bang["primaryValue"])
-        # V10 so sánh các mã này với số trong YAML, trước khi V11 chuẩn hóa mã nước.
+        # BuocGiuDongTong so sánh các mã này với số trong YAML, trước khi BuocChuyenKieu
+        # chuẩn hóa mã nước.
         for ten in (*BuocChuyenKieu.COT_MA_NUOC, "motCode", "partner2Code"):
             if ten in self._cot_bat_buoc:
                 so = self._doc_so_huu_han(bang[ten])
@@ -1534,10 +1460,6 @@ class BoLamSach:
         return bang
 
 
-# ======================================================================
-# KHOI: BaoCaoLamSach | Phu trach: Hieu | Viec: V08
-# Can co (muc 10.2): @property thong_ke, __repr__
-# ======================================================================
 class BaoCaoLamSach:
     """Báo cáo số dòng trước/sau và bốn số đếm do các bước làm sạch ghi nhận."""
 
@@ -1545,8 +1467,7 @@ class BaoCaoLamSach:
 
     def __init__(self, truoc: pd.DataFrame, sau: pd.DataFrame) -> None:
         """Đọc số liệu của một lần làm sạch.
-
-        Tham so:
+        Tham số:
             truoc: bảng trước khi làm sạch, dùng ghi nhận số dòng đầu vào.
             sau: kết quả trả về từ bộ làm sạch, chứa số đếm các bước đã báo.
         """
@@ -1557,12 +1478,11 @@ class BaoCaoLamSach:
     @classmethod
     def tong_hop(cls, so_dem_cac_buoc: Iterable[Mapping[str, int]]) -> dict[str, int]:
         """Cộng số đếm theo đúng bốn khóa, mỗi khóa mặc định bằng 0.
-
-        Tham so:
+        Tham số:
             so_dem_cac_buoc: số ô hoặc dòng được xử lý do từng bước ghi nhận.
-        Tra ve:
+        Trả về:
             Từ điển bốn khóa với giá trị nguyên không âm.
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: khi gặp khóa lạ hoặc số đếm không hợp lệ.
         """
         tong = dict.fromkeys(cls.KHOA, 0)
@@ -1590,19 +1510,13 @@ class BaoCaoLamSach:
         )
 
 
-# ======================================================================
-# KHOI: ham cong khai (muc 5.2) - vo mong: tao doi tuong lop roi goi phuong thuc
-# ======================================================================
-
-
 def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
     """Kiểm tra và chạy các bước làm sạch trên bản sao của bảng.
-
-    Tham so:
+    Tham số:
         df: bảng đầu vào của giai đoạn làm sạch.
-    Tra ve:
+    Trả về:
         Bảng mới sau khi chạy các bước đã đăng ký.
-    Ngoai le:
+    Ngoại lệ:
         CauHinhError: khi thiếu tệp hoặc mục cấu hình cần dùng.
         DuLieuKhongHopLeError: khi bảng đầu vào hoặc số đếm không hợp lệ.
     """
@@ -1612,14 +1526,13 @@ def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
 
 def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
     """Trả về số ô hoặc dòng được các bước làm sạch ghi nhận.
-
-    Tham so:
+    Tham số:
         truoc: bảng trước khi làm sạch.
         sau: bảng do bộ làm sạch trả về, còn kèm số đếm của lần chạy.
-    Tra ve:
+    Trả về:
         Từ điển gồm gia_tri_thieu, ban_ghi_trung, kieu_sai và danh_muc_chuan_hoa.
         Khóa chưa có bước nào báo số đếm có giá trị 0.
-    Ngoai le:
+    Ngoại lệ:
         DuLieuKhongHopLeError: khi số đếm đã ghi không hợp lệ.
     """
     return BaoCaoLamSach(truoc, sau).thong_ke

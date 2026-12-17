@@ -1,4 +1,4 @@
-"""Kiểm thử phần vẽ biểu đồ của Phong (V19): ``VeBieuDo`` và ``ve_bieu_do``.
+"""Kiểm thử phần vẽ biểu đồ: ``VeBieuDo`` và ``ve_bieu_do``.
 
 Dữ liệu dựng ngay trong tệp, không cần thư mục data/; hình chỉ ghi vào ``tmp_path``.
 """
@@ -8,8 +8,8 @@ import pandas as pd
 import pytest
 
 from thi_phan_gao import ve_bieu_do
-from thi_phan_gao.lop_co_so import BangRongError, CauHinhError
 from thi_phan_gao.bieu_do import VeBieuDo
+from thi_phan_gao.lop_co_so import BangRongError, CauHinhError
 
 GIAI_DOAN = {
     "truoc": ["2023-01", "2023-02"],
