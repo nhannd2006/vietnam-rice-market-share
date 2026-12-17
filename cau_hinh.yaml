@@ -9,7 +9,7 @@ duong_dan:
   interim: data/interim
   hop_nhat: data/interim/gao_hop_nhat.csv        # Bảng hợp nhất do giai đoạn nạp ghi; notebook 1.0 và giai đoạn làm sạch đọc tệp này
   processed: data/processed
-  thong_ke_lam_sach: data/processed/thong_ke_lam_sach.json  # V20: số dòng và thống kê do giai đoạn làm sạch ghi
+  thong_ke_lam_sach: data/processed/thong_ke_lam_sach.json  # Số dòng và thống kê do giai đoạn làm sạch ghi
   ket_qua: ket_qua
   hinh: ket_qua/hinh
   bang: ket_qua/bang
@@ -18,9 +18,9 @@ duong_dan:
 
 seed: 2026
 
-tom_tat:                                         # V20: thông tin chung của ket_qua/tom_tat.json
-  nhom: "<NN>"                                   # Số nhóm
-  thanh_vien: ["<MSSV1>", "<MSSV2>", "<MSSV3>", "<MSSV4>"]  # Mã số sinh viên
+tom_tat:                                         # Thông tin chung của ket_qua/tom_tat.json
+  nhom: "10"                                     # Số nhóm
+  thanh_vien: ["24280038", "24280034", "24280039", "24280064"]  # Mã số sinh viên
   cau_hoi: >-
     Lệnh hạn chế xuất khẩu gạo trắng của Ấn Độ làm thị phần Việt Nam tăng bao nhiêu, ở nhóm nước
     nào (xét theo mức thu nhập và mức phụ thuộc vào Ấn Độ), và giữ lại được bao nhiêu sau nới lỏng;
@@ -62,8 +62,8 @@ du_lieu:
   ma_van_tai_tong: 0                             # Dòng gộp: phương thức vận tải ở mã "tổng"
   ma_nuoc_gui_tong: 0                            # Dòng gộp: nước gửi hàng ở mã "tổng"
   ma_doi_tac_world: 0                            # Đối tác World: tổng của mọi đối tác, bỏ sau khi đối chiếu để không tính hai lần
-  ma_don_vi_kg: 8                                # V11: bảng Units of quantity của UN Comtrade
-  ma_don_vi_thieu: -1                            # V11: UN Comtrade không có/không ghi đơn vị
+  ma_don_vi_kg: 8                                # Mã kg trong bảng Units of quantity của UN Comtrade
+  ma_don_vi_thieu: -1                            # Mã của UN Comtrade khi không có hoặc không ghi đơn vị
   cot_comtrade: [period, refYear, flowCode, reporterCode, partnerCode, partner2Code,  # Cột bắt buộc trong mỗi tệp Comtrade, cột khác của tệp gốc vẫn được giữ
                  cmdCode, classificationCode, customsCode, motCode, primaryValue, cifvalue,  # refYear là năm của kỳ, dùng để ghép dân số theo năm
                  fobvalue, netWgt, qtyUnitCode, isNetWgtEstimated, legacyEstimationFlag]
@@ -87,7 +87,6 @@ giai_doan:
 nguong:
   ty_le_thang_toi_thieu: 0.8                     # Tối thiểu 80% số tháng báo cáo mỗi giai đoạn
   nguong_basmati_usd_tan: 800                    # Ngưỡng chọn làm tròn (800 USD/tấn; Otsu trên kl_100630_dung cho 756–782 USD/tấn)
-  nguong_basmati_do_nhay: [700, 730, 800, 950, 1200]  # Mốc kiểm độ nhạy (đồng bộ với do_nhay.nguong_basmati_usd_tan)
   nguong_phu_thuoc: 0.10                         # Phụ thuộc cao nếu nhập gạo trắng Ấn Độ >= 10%
   so_nuoc_toi_thieu: 5                           # Nhóm < 5 nước chỉ gắn cờ, không kết luận
   muc_tang_toi_thieu_diem: 1.0                   # Chỉ tính % giữ lại khi mức tăng >= 1 điểm %
@@ -97,9 +96,9 @@ nguong:
   thi_phan_ban_toi_thieu: 0.03                   # Ngưỡng thị phần bán >= 3% để loại nước xuất khẩu chính (WTO)
   ty_so_xuat_nhap_toi_thieu: 1.0                 # Ngưỡng xuất khẩu ròng (xuất/nhập > 1.0) đi kèm điều kiện trên
 
-su_kien:                                         # V09: bảng sự kiện chính sách (V04) và cách gắn vào bảng nạp
+su_kien:                                         # Bảng sự kiện chính sách và cách gắn vào bảng nạp
   tep: moc_su_kien.csv                           # Tệp trong data/external (không vào Git)
-  cot_ma: ma_su_kien                             # Tên các cột trong tệp, theo khuôn của V05; tệp đổi tên cột thì sửa ở đây
+  cot_ma: ma_su_kien                             # Tên các cột trong tệp; tệp đổi tên cột thì sửa ở đây
   cot_bat_dau: tu_ngay
   cot_ket_thuc: den_ngay                         # Ô trống = thay đổi còn hiệu lực đến hết dữ liệu
   cot_nuoc: quoc_gia_iso3                        # Mã ISO3 nước ban hành
@@ -110,14 +109,14 @@ su_kien:                                         # V09: bảng sự kiện chín
   nhan_chuyen_tiep: chuyen_tiep                  # Nhãn cho tháng ngoài mọi giai đoạn chính (07/2023, 10/2024)
   dau_noi: ";"                                   # Nối nhiều mã sự kiện trong cột su_kien_hieu_luc
 
-luoi_thang:                                      # V14: BuocLapLuoiThang – lưới tháng, độ phủ báo cáo, chọn nước vào mẫu (mục 6.1)
+luoi_thang:                                      # BuocLapLuoiThang: lưới tháng, độ phủ báo cáo, chọn nước vào mẫu
   giai_doan_xet: [truoc, trong, sau]             # Nước phải đạt nguong.ty_le_thang_toi_thieu ở CẢ các giai đoạn này; mỗi giai đoạn một cột ty_le_thang_
   nhan_trang_thai:                               # Giá trị của cột trang_thai_bao_cao (theo nước nhập)
     vao_mau: vao_mau                             # Đủ tháng ở mọi giai đoạn xét và không phải nước xuất khẩu chính
     thieu_thang: thieu_thang                     # Dưới ngưỡng tháng ở ít nhất một giai đoạn xét
     xuat_khau_chinh: xuat_khau_chinh             # Xuất khẩu ròng và thị phần bán >= ngưỡng; xét trước thieu_thang
 
-phan_tich:                                       # V18: nhóm nước và kết quả phân tích
+phan_tich:                                       # Nhóm nước và kết quả phân tích
   giai_doan_phan_tich: [truoc, trong, sau, sau_rut_gon, sau_cuoi]  # Các giai đoạn tính thị phần
   nhom_thu_nhap_gop:                             # Gộp nhóm thu nhập World Bank
     Low income: thap_va_trung_binh_thap
@@ -129,12 +128,12 @@ phan_tich:                                       # V18: nhóm nước và kết 
     bo_indonesia_philippines: [IDN, PHL]
     bo_ba_thi_truong: [IDN, PHL, MYS]
 
-bieu_do:                                         # V19: biểu đồ
+bieu_do:                                         # Biểu đồ
   dpi: 150                                       # Độ phân giải hình
   su_kien_ve_vach: [E06, E15, E16, E19]          # Sự kiện vẽ vạch dọc ở h1
 
 cuong_do:                                        # Tham số Câu hỏi 2: tìm thị trường tiềm năng theo cường độ nhập khẩu
-  nam: 2024                                      # Năm xét cường độ (USD/người), năm gần nhất đủ 12 tháng
+  nam: 2024                                      # Năm xét cường độ (USD/người); năm 2025 ít nước báo cáo đủ 12 tháng hơn (88 so với 98)
   nhap_khau_toi_thieu_trieu_usd: 100             # Loại các thị trường quá nhỏ (< 100 triệu USD/năm)
   so_thang_toi_thieu_trong_nam: 11               # Yêu cầu báo cáo ít nhất 11/12 tháng trong năm xét
   phan_vi_cuong_do_cao: 0.666667                 # Nhóm cường độ cao: top 1/3 trên cùng (phân vị 66,7%)
@@ -142,15 +141,8 @@ cuong_do:                                        # Tham số Câu hỏi 2: tìm 
   diem_trung_chuyen: [BEL, NLD, SGP, HKG]        # Nơi tái xuất nhiều: chỉ đánh dấu, không loại vì dữ liệu không tách phần tái xuất
   ranh_gioi_phan_khuc_gia_usd_tan: [700, 1000]   # Nhóm chọn: đơn giá nhập dưới 700 là thấp, từ 1.000 là cao; HS 6 số không tách loại gạo
 
-do_nhay:                                         # Các mốc kiểm độ nhạy (notebook 4.0); mỗi người thêm dòng của bước mình
-  ty_le_thang: [0.6, 0.7, 0.8, 0.9, 1.0]         # V14: ngưỡng tỷ lệ tháng báo cáo (chính: nguong.ty_le_thang_toi_thieu)
-  thi_phan_ban: [0.01, 0.03, 0.05]               # V14: ngưỡng thị phần bán của nước xuất khẩu chính (chính: 0.03)
-  nuoc_xuat_chinh_chon_tay: [IND, THA]           # V14: cách loại thay thế, chỉ bỏ Ấn Độ và Thái Lan thay cho quy tắc
+do_nhay:                                         # Các mốc kiểm độ nhạy, dùng ở notebook 3.0 và 6.0
+  ty_le_thang: [0.6, 0.7, 0.8, 0.9, 1.0]         # Ngưỡng tỷ lệ tháng báo cáo (chính: nguong.ty_le_thang_toi_thieu)
+  thi_phan_ban: [0.01, 0.03, 0.05]               # Ngưỡng thị phần bán của nước xuất khẩu chính (chính: 0.03)
+  nuoc_xuat_chinh_chon_tay: [IND, THA]           # Cách loại thay thế, chỉ bỏ Ấn Độ và Thái Lan thay cho quy tắc
   nguong_basmati_usd_tan: [700, 730, 800, 950, 1200]  # Thử ranh giới giá tách gạo trắng thường và basmati (USD/tấn)
-  nguong_phu_thuoc: [0.05, 0.10, 0.20]           # Thử ngưỡng phụ thuộc gạo trắng Ấn Độ (5%, 10%, 20%)
-  lech_moc_thang: [-1, 0, 1]                     # Dịch mốc đầu/cuối giai đoạn ±1 tháng để kiểm độ nhạy thời gian
-  he_so_tukey: [1.5, 2.0, 3.0]                   # Thử hệ số hàng rào Tukey lọc ngoại lai đơn giá
-  he_so_cif_fob: [1.05, 1.08, 1.12]              # Thử hệ số quy đổi giả định từ giá FOB sang CIF (+5%, +8%, +12%)
-  cuong_do_phan_vi: [0.5, 0.666667, 0.75]        # Thử ngưỡng phân vị cường độ cao (50%, 66,7%, 75%)
-  cuong_do_thi_phan_thap: [3.0, 5.0, 10.0]       # Thử ngưỡng thị phần Việt Nam thấp (<3%, <5%, <10%)
-  cuong_do_nhap_khau: [50, 100, 200]             # Thử ngưỡng quy mô nhập khẩu tối thiểu (50, 100, 200 triệu USD)
