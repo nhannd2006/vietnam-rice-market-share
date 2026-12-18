@@ -372,7 +372,10 @@ class BuocChuyenKieu(BuocLamSach):
 
     @staticmethod
     def _dem_o_doi(truoc: pd.Series, sau: pd.Series) -> int:
-        return int((truoc.notna() & ~truoc.eq(sau).fillna(False)).sum())
+        co_gia_tri = truoc.notna()
+        so_sanh_duoc = co_gia_tri & sau.notna()
+        so_o_giu_nguyen = truoc[so_sanh_duoc].eq(sau[so_sanh_duoc]).sum()
+        return int(co_gia_tri.sum() - so_o_giu_nguyen)
 
     def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
         """Chuẩn hóa kiểu và gắn cờ lệch số lượng trên một bảng mới.
@@ -404,7 +407,9 @@ class BuocChuyenKieu(BuocLamSach):
         so_khoi_luong_bang_khong = int(kg_bang_khong.sum())
         so_ma_don_vi_thieu = int(don_vi_thieu.sum())
         gia_tri_thieu = so_khoi_luong_bang_khong + so_ma_don_vi_thieu
-        kieu_sai = sum(self._dem_o_doi(bang[ten], gia_tri) for ten, gia_tri in cot_moi.items())
+        kieu_sai = 0
+        for ten, gia_tri in cot_moi.items():
+            kieu_sai += self._dem_o_doi(bang[ten], gia_tri)
         kieu_sai -= gia_tri_thieu
         co_so_sanh = (
             cot_moi["qtyUnitCode"].eq(self.ma_don_vi_kg).fillna(False)
@@ -520,7 +525,7 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
         return "chuan_hoa_danh_muc"
 
     @classmethod
-    def tu_cau_hinh(cls, cau_hinh: Mapping) -> BuocChuanHoaDanhMuc:
+    def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocChuanHoaDanhMuc":
         """Dựng đối tượng từ mục ``danh_muc`` trong ``cau_hinh.yaml``.
         Tham so: cau_hinh: Đối tượng cấu hình truy cập theo khóa.
         Tra ve: Đối tượng ``BuocChuanHoaDanhMuc`` đã nạp đủ tham số.
@@ -609,12 +614,11 @@ class BuocChuanHoaDanhMuc(KiemDauVaoMixin, BuocLamSach):
             int((co_so == "CIF").sum()),
             int((co_so == "FOB").sum()),
         )
-        ket_qua = bang.assign(
+        return bang.assign(
             doi_tac_la_quoc_gia=la_quoc_gia.to_numpy(dtype=bool),
             nguon_cung=nguon_cung,
             co_so_gia=co_so,
         )
-        return self.ghi_thong_ke(ket_qua, danh_muc_chuan_hoa=int(la_vung_nhap.sum()))
 
 
 # ======================================================================
@@ -662,7 +666,7 @@ class BuocGhepNguonPhu(KiemDauVaoMixin, BuocLamSach):
         return "ghep_nguon_phu"
 
     @classmethod
-    def tu_cau_hinh(cls, cau_hinh: Mapping) -> BuocGhepNguonPhu:
+    def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocGhepNguonPhu":
         """Dựng đối tượng từ mục ``du_lieu`` và ``nguong`` trong ``cau_hinh.yaml``.
         Tham so: cau_hinh: Đối tượng cấu hình truy cập theo khóa như từ điển.
         Tra ve: Đối tượng ``BuocGhepNguonPhu`` đã nạp đủ tham số.
@@ -932,7 +936,7 @@ class BuocHieuChinhKhoiLuong(KiemDauVaoMixin, BuocLamSach):
         return "hieu_chinh_khoi_luong"
 
     @classmethod
-    def tu_cau_hinh(cls, cau_hinh: Mapping) -> BuocHieuChinhKhoiLuong:
+    def tu_cau_hinh(cls, cau_hinh: Mapping) -> "BuocHieuChinhKhoiLuong":
         """Dựng đối tượng từ mục ``nguong.he_so_tukey`` trong ``cau_hinh.yaml``.
 
         Tham so:
@@ -1385,6 +1389,26 @@ class BuocLapLuoiThang(BuocLamSach):
 
 
 # ======================================================================
+# KHOI: thong ke danh muc khi tich hop | Phu trach: Hieu | Viec: V17
+# ======================================================================
+class _BuocChuanHoaDanhMucCoThongKe(BuocChuanHoaDanhMuc):
+    """Dùng kết quả V12 để ghi số dòng đổi nguồn cung cho báo cáo V17."""
+
+    def ap_dung(self, bang: pd.DataFrame) -> pd.DataFrame:
+        """Ghi số dòng nhập được gộp vào nguồn khác trước khi ghép các mã HS.
+
+        Tham so:
+            bang: bảng giao dịch đã chuyển kiểu, có cột flowCode.
+        Tra ve:
+            Bảng do V12 tạo kèm bộ đếm danh_muc_chuan_hoa.
+        """
+        ket_qua = super().ap_dung(bang)
+        la_nhap = ket_qua["flowCode"].eq(self.DONG_NHAP)
+        nguon_khac = la_nhap & ~ket_qua["doi_tac_la_quoc_gia"]
+        return self.ghi_thong_ke(ket_qua, danh_muc_chuan_hoa=int(nguon_khac.sum()))
+
+
+# ======================================================================
 # KHOI: BoLamSach | Phu trach: Hieu | Viec: V08
 # Can co (muc 10.2): quan he chua danh sach BuocLamSach; @classmethod tu_cau_hinh
 # ======================================================================
@@ -1434,6 +1458,45 @@ class BoLamSach:
             raise CauHinhError("du_lieu.cot_comtrade phải là danh sách tên cột không rỗng")
         return cls(cac_buoc, cot, cls.COT_CAN_GIA_TRI)
 
+    @classmethod
+    def day_du(cls, cau_hinh: CauHinh) -> BoLamSach:
+        """Dựng chuỗi chuyển bảng hợp nhất thành bảng giao dịch sạch.
+
+        Tham so:
+            cau_hinh: cấu hình của sáu bước làm sạch.
+        Tra ve:
+            Bộ làm sạch và thống kê số ô hoặc dòng đã xử lý.
+        Ngoai le:
+            CauHinhError: khi thiếu mục cấu hình cần dùng hoặc giá trị không hợp lệ.
+        """
+        try:
+            cac_buoc = (
+                BuocGiuDongTong.tu_cau_hinh(cau_hinh),
+                BuocChuyenKieu.tu_cau_hinh(cau_hinh),
+                _BuocChuanHoaDanhMucCoThongKe.tu_cau_hinh(cau_hinh),
+                BuocGhepNguonPhu.tu_cau_hinh(cau_hinh),
+                BuocHieuChinhKhoiLuong.tu_cau_hinh(cau_hinh),
+                BuocLapLuoiThang.tu_cau_hinh(cau_hinh),
+            )
+        except (KeyError, TypeError, ValueError) as loi:
+            raise CauHinhError(f"Cấu hình chuỗi làm sạch không hợp lệ: {loi}") from loi
+        return cls.tu_cau_hinh(cau_hinh, cac_buoc)
+
+    @staticmethod
+    def _doc_so_huu_han(cot: pd.Series) -> pd.Series:
+        """Đọc cột số và dùng NaN thay cho pd.NA khi cần đổi kiểu."""
+        so = cot
+        if not pd.api.types.is_any_real_numeric_dtype(cot.dtype):
+            so = pd.to_numeric(cot.astype("string"), errors="coerce")
+        if pd.api.types.is_extension_array_dtype(so.dtype):
+            so = pd.Series(so.to_numpy(na_value=np.nan), index=cot.index, name=cot.name)
+        sai = cot.notna() & ~np.isfinite(so)
+        if sai.any():
+            raise DuLieuKhongHopLeError(
+                f"Làm sạch: cột {cot.name} có {int(sai.sum())} ô không phải số hữu hạn"
+            )
+        return so
+
     def ap_dung(self, df: pd.DataFrame) -> pd.DataFrame:
         """Kiểm tra đầu vào và chuyển kết quả tuần tự qua các bước làm sạch.
 
@@ -1446,6 +1509,15 @@ class BoLamSach:
         """
         kiem_tra_bang(df, self._cot_bat_buoc, self._cot_can_gia_tri, "Làm sạch")
         bang = df.copy(deep=True)
+        if "primaryValue" in self._cot_can_gia_tri:
+            bang["primaryValue"] = self._doc_so_huu_han(bang["primaryValue"])
+        # V10 so sánh các mã này với số trong YAML, trước khi V11 chuẩn hóa mã nước.
+        for ten in (*BuocChuyenKieu.COT_MA_NUOC, "motCode", "partner2Code"):
+            if ten in self._cot_bat_buoc:
+                so = self._doc_so_huu_han(bang[ten])
+                if (so.notna() & so.mod(1).ne(0)).any():
+                    raise DuLieuKhongHopLeError(f"Làm sạch: cột {ten} phải chứa mã nguyên")
+                bang[ten] = so
         bang.attrs.pop(KHOA_THONG_KE_LAM_SACH, None)
         so_dem_cac_buoc = []
         for buoc in self._cac_buoc:
@@ -1535,7 +1607,7 @@ def lam_sach(df: pd.DataFrame) -> pd.DataFrame:
         DuLieuKhongHopLeError: khi bảng đầu vào hoặc số đếm không hợp lệ.
     """
     cau_hinh = CauHinh.tu_tep(DUONG_DAN_CAU_HINH)
-    return BoLamSach.tu_cau_hinh(cau_hinh).ap_dung(df)
+    return BoLamSach.day_du(cau_hinh).ap_dung(df)
 
 
 def thong_ke_lam_sach(truoc: pd.DataFrame, sau: pd.DataFrame) -> dict[str, int]:
