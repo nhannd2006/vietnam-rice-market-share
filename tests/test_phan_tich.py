@@ -439,6 +439,13 @@ def test_cuong_do_nhap_khau_thieu_khoa_cau_hinh():
         tao_cuong_do().thi_phan_theo_nuoc("khong_co")
 
 
+def test_cuong_do_nhap_khau_phan_vi_ngoai_khoang_bao_loi():
+    with pytest.raises(CauHinhError, match="phan_vi_cuong_do_cao = 1.2"):
+        tao_cuong_do(phan_vi_cuong_do_cao=1.2)
+    with pytest.raises(CauHinhError, match="phan_vi_cuong_do_cao"):
+        tao_cuong_do(phan_vi_cuong_do_cao="0.5")
+
+
 def test_cuong_do_nhap_khau_tu_cau_hinh_doc_dung_muc():
     cau_hinh = CauHinh.tu_tep(Path(__file__).resolve().parents[1] / "cau_hinh.yaml")
 
@@ -690,37 +697,44 @@ def test_tra_loi_cau_hoi_du_khoa_va_ghi_duoc_json(phan_tich_mau):
 
     can_co = {
         "so_nuoc_trong_mau",
-        "thi_phan_chung",
+        "thi_phan_chung_truoc",
         "muc_tang_trong_lenh_cam_diem",
-        "phan_ra_trong_lenh_cam_diem",
-        "phan_giu_lai_den_12_2025_ty_le",
-        "phan_giu_lai_den_08_2025_ty_le",
-        "nhom_phu_thuoc_an_do",
-        "phu_thuoc_nhieu",
-        "phu_thuoc_it",
-        "phu_thuoc_nhieu_bo_ba_thi_truong",
+        "phan_ra_trong_lenh_cam_co_cau_diem",
+        "phan_giu_lai_den_11_2024_ty_le",
+        "so_nuoc_phu_thuoc_nhieu",
+        "phu_thuoc_nhieu_trong_tru_truoc_diem",
+        "phu_thuoc_it_trong_tru_truoc_diem",
+        "phu_thuoc_nhieu_bo_ba_thi_truong_trong_tru_truoc_diem",
         "so_nuoc_du_dieu_kien_cuong_do",
         "nguong_cuong_do_usd_moi_nguoi",
         "thi_truong_tiem_nang",
     }
     assert can_co <= set(ket_qua)
+    # Mỗi khóa của ket_qua là một con số hoặc một chuỗi (đề mục 5.4)
+    for gia_tri in ket_qua.values():
+        assert gia_tri is None or type(gia_tri) in (int, float, str)
     json.dumps(ket_qua, allow_nan=False)
     assert ket_qua["so_nuoc_trong_mau"] == 4
-    assert ket_qua["thi_phan_chung"]["truoc"] == pytest.approx(21.25)
-    assert ket_qua["thi_phan_bo_aaa"]["trong"] == pytest.approx(65 / 3)
+    assert ket_qua["thi_phan_chung_truoc"] == pytest.approx(21.25)
+    assert ket_qua["thi_phan_bo_aaa_trong"] == pytest.approx(65 / 3)
     assert ket_qua["muc_tang_trong_lenh_cam_diem"] == pytest.approx(10.0)
-    assert ket_qua["phan_giu_lai_den_12_2025_ty_le"] == pytest.approx(0.75)
-    assert ket_qua["nhom_phu_thuoc_an_do"]["muc_phu_thuoc"] == {"AAA": pytest.approx(0.6)}
-    assert ket_qua["phu_thuoc_nhieu"]["co_mau_nho"] is True
+    # Tên khóa lấy tháng cuối của giai đoạn sau trong cấu hình (GIAI_DOAN_MAU: 2024-11)
+    assert ket_qua["phan_giu_lai_den_11_2024_ty_le"] == pytest.approx(0.75)
+    assert "phan_giu_lai_den_12_2025_ty_le" not in ket_qua
+    assert ket_qua["nuoc_phu_thuoc_nhieu"] == "AAA"
+    assert ket_qua["muc_phu_thuoc_AAA"] == pytest.approx(0.6)
+    assert ket_qua["phu_thuoc_nhieu_so_nuoc"] == 1
 
 
 def test_tra_loi_cau_hoi_ham_cong_khai_doc_cau_hinh():
     ket_qua = tra_loi_cau_hoi(tao_bang_mau())
 
     assert ket_qua["so_nuoc_trong_mau"] == 4
-    assert ket_qua["thi_phan_chung"]["sau_cuoi"] is None
+    assert ket_qua["thi_phan_chung_sau_cuoi"] is None
+    assert "phan_giu_lai_den_12_2025_ty_le" in ket_qua
     assert ket_qua["so_nuoc_du_dieu_kien_cuong_do"] == 0
     assert ket_qua["nguong_cuong_do_usd_moi_nguoi"] is None
+    assert ket_qua["thi_truong_tiem_nang"] == ""
 
 
 def test_tra_loi_cau_hoi_bang_rong_bao_loi():
