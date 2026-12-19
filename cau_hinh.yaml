@@ -97,7 +97,7 @@ nguong:
   ty_so_xuat_nhap_toi_thieu: 1.0                 # Ngưỡng xuất khẩu ròng (xuất/nhập > 1.0) đi kèm điều kiện trên
 
 su_kien:                                         # Bảng sự kiện chính sách và cách gắn vào bảng nạp
-  tep: moc_su_kien.csv                           # Tệp trong data/external (không vào Git)
+  tep: moc_su_kien.csv                           # Tệp trong data/external, do nhóm tự biên soạn
   cot_ma: ma_su_kien                             # Tên các cột trong tệp; tệp đổi tên cột thì sửa ở đây
   cot_bat_dau: tu_ngay
   cot_ket_thuc: den_ngay                         # Ô trống = thay đổi còn hiệu lực đến hết dữ liệu

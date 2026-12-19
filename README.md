@@ -42,9 +42,10 @@ Chương trình hợp nhất **2 nguồn dữ liệu độc lập** bằng phép
 
 ## Cách chạy
 
-Cần Python 3.13 và Git. Dữ liệu thô phải có sẵn trong `data/raw/` và `data/external/` trước lệnh
-`chay.py` (xem phần **Lấy dữ liệu thô** ngay dưới). Với dữ liệu đã có, lệnh chạy toàn bộ không cần
-mạng. `pytest -q` chỉ dùng dữ liệu mẫu trong `tests/du_lieu_mau/` nên chạy được cả khi chưa có `data/`.
+Cần Python 3.13 và Git. Dữ liệu thô nằm sẵn trong kho (`data/raw/` và ba tệp của `data/external/`,
+xem phần **Dữ liệu thô** ngay dưới), nên sau khi tải kho về chỉ cần cài thư viện rồi chạy lệnh dưới;
+lệnh chạy toàn bộ không cần mạng và không cần khóa API. `pytest -q` chỉ dùng dữ liệu mẫu trong
+`tests/du_lieu_mau/` nên không cần tệp nào trong `data/`.
 
 **Windows (PowerShell):**
 ```powershell
@@ -68,10 +69,11 @@ python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
 pytest -q
 ```
 
-**Lấy dữ liệu thô:** thư mục `data/` không nằm trong Git. Cần có dữ liệu trong `data/raw/` và `data/external/` trước khi chạy:
+**Dữ liệu thô:** `data/raw/` (183 tệp JSON của UN Comtrade và World Bank, khoảng 720 MB) và ba tệp `Reporters.json`, `partnerAreas.json`, `moc_su_kien.csv` của `data/external/` được đưa vào Git bằng `git add -f`. `.gitignore` vẫn loại `data/`, nên các tệp sinh ra trong `data/interim/` và `data/processed/` không vào kho. Khi đã đủ tệp, giai đoạn nạp chỉ đọc, không ghi gì vào `data/raw/`.
 
-1. Chép sẵn hai thư mục này vào kho (nếu đã có dữ liệu): không cần khóa.
-2. Tải từ UN Comtrade và World Bank: đặt khóa API của UN Comtrade vào biến môi trường `COMTRADE_KEY` (nhiều khóa cách nhau bằng dấu phẩy) rồi chạy giai đoạn nạp. Tệp đã có thì không tải lại.
+Hai tệp mẫu trong `data/external/mau_web/` chỉ notebook 0.0 dùng; chúng không nằm trong kho, notebook tự tải về bằng `gdown` khi chạy.
+
+Muốn tải lại dữ liệu thô từ đầu (xóa tệp trong `data/raw/` trước): đặt khóa API của UN Comtrade vào biến môi trường `COMTRADE_KEY` (nhiều khóa cách nhau bằng dấu phẩy) rồi chạy giai đoạn nạp. Tệp đã có thì không tải lại. Các nước có thể sửa số liệu trên Comtrade sau ngày tải, nên tệp tải lại có thể khác SHA-256 đã ghi.
 
 ```powershell
 $env:COMTRADE_KEY = "khoa1,khoa2"      # PowerShell
@@ -85,9 +87,9 @@ python chay.py --giai-doan nap
 
 Địa chỉ tải, kích thước và SHA-256 từng tệp ghi ở `data/raw/CACH_LAY_DU_LIEU.md`.
 
-Bảng sự kiện `data/external/moc_su_kien.csv` do nhóm biên soạn, chép từ gói nộp bài.
+Bảng sự kiện `data/external/moc_su_kien.csv` do nhóm biên soạn.
 
-Sau khi tải, giai đoạn nạp ghép các nguồn thành một bảng chưa làm sạch và ghi vào `data/interim/gao_hop_nhat.csv`; ý nghĩa các cột ghi ở `tai_lieu/tu_dien_du_lieu.md`.
+Giai đoạn nạp ghép các nguồn thành một bảng chưa làm sạch và ghi vào `data/interim/gao_hop_nhat.csv`; ý nghĩa các cột ghi ở `tai_lieu/tu_dien_du_lieu.md`.
 
 ---
 
@@ -261,34 +263,36 @@ for nguong in (0.05, 0.10, 0.20):
 
 ## Kết quả chính
 
-Các con số dưới đây lấy từ khóa `"ket_qua"` của `ket_qua/tom_tat.json`, làm tròn hai chữ số
-thập phân. Thị phần tính bằng % trị giá nhập khẩu gạo (HS 1006) của 76 nước trong mẫu; giai đoạn
-trước là 01/2021–06/2023, trong là 08/2023–09/2024, sau là 11/2024–12/2025.
+Các con số dưới đây lấy từ khóa `"ket_qua"` của `ket_qua/tom_tat.json`, làm tròn hai chữ số thập
+phân. Mỗi khóa trong `"ket_qua"` là một con số hoặc một chuỗi; bảng đầy đủ theo nhóm và theo nước
+nằm ở `ket_qua/bang/`. Thị phần tính bằng % trị giá nhập khẩu gạo (HS 1006) của 76 nước trong mẫu;
+giai đoạn trước là 01/2021–06/2023, trong là 08/2023–09/2024, sau là 11/2024–12/2025.
 
 **Câu hỏi 1: biến động và mức giữ lại thị phần**
 
 | Chỉ tiêu | Khóa trong `ket_qua` | Giá trị |
 | --- | --- | --- |
 | Số nước trong mẫu | `so_nuoc_trong_mau` | 76 |
-| Thị phần Việt Nam trước / trong / sau (%) | `thi_phan_chung` | 14,89 / 18,60 / 16,03 |
+| Thị phần Việt Nam trước / trong / sau (%) | `thi_phan_chung_truoc`, `_trong`, `_sau` | 14,89 / 18,60 / 16,03 |
 | Mức tăng trong lệnh cấm (điểm %) | `muc_tang_trong_lenh_cam_diem` | 3,71 |
-| Phân rã mức tăng trong lệnh cấm: cơ cấu / trong từng nước / tương tác (điểm %) | `phan_ra_trong_lenh_cam_diem` | 3,91 / −0,05 / −0,15 |
-| Phân rã mức chênh sau so với trước: cơ cấu / trong từng nước / tương tác / tổng (điểm %) | `phan_ra_sau_noi_long_diem` | 2,29 / −0,17 / −0,41 / 1,71 |
+| Phân rã mức tăng trong lệnh cấm: cơ cấu / trong từng nước / tương tác (điểm %) | `phan_ra_trong_lenh_cam_co_cau_diem`, `_trong_tung_nuoc_diem`, `_tuong_tac_diem` | 3,91 / −0,05 / −0,15 |
+| Phân rã mức chênh sau so với trước: cơ cấu / trong từng nước / tương tác / tổng (điểm %) | `phan_ra_sau_noi_long_co_cau_diem`, `_trong_tung_nuoc_diem`, `_tuong_tac_diem`, `_tong_diem` | 2,29 / −0,17 / −0,41 / 1,71 |
 | Phần giữ lại đến 12/2025 | `phan_giu_lai_den_12_2025_ty_le`, `_diem` | 30,83% (1,14 điểm %) |
 | Phần giữ lại đến 08/2025, trước khi Philippines ngừng nhập | `phan_giu_lai_den_08_2025_ty_le`, `_diem` | 75,92% (2,81 điểm %) |
-| Thị phần khi bỏ Philippines, trước / trong / sau (%) | `thi_phan_bo_philippines` | 7,54 / 11,31 / 7,60 |
-| Thị phần khi bỏ Indonesia, Philippines, Malaysia, trước / trong / sau (%) | `thi_phan_bo_ba_thi_truong` | 5,48 / 4,96 / 5,71 |
-| Số nước phụ thuộc nhiều vào gạo trắng Ấn Độ (ngưỡng basmati 800 USD/tấn, phụ thuộc từ 10%) | `nhom_phu_thuoc_an_do` | 11 |
-| Nhóm phụ thuộc nhiều: thị phần trước / trong / sau (%), mức tăng trong lệnh cấm | `phu_thuoc_nhieu` | 12,61 / 18,21 / 13,72; +5,60 điểm % |
-| Nhóm phụ thuộc ít (65 nước): thị phần trước / trong / sau (%), mức tăng trong lệnh cấm | `phu_thuoc_it` | 15,34 / 18,67 / 16,49; +3,33 điểm % |
-| Nhóm phụ thuộc nhiều khi bỏ ba thị trường truyền thống (10 nước): mức tăng trong lệnh cấm | `phu_thuoc_nhieu_bo_ba_thi_truong` | +2,42 điểm % |
-| Mức tăng trong lệnh cấm theo nhóm thu nhập: thấp và trung bình thấp (8 nước) / trung bình cao (24) / cao (44) | `theo_nhom_thu_nhap` | −2,70 / +0,21 / +0,12 điểm % |
+| Thị phần khi bỏ Philippines, trước / trong / sau (%) | `thi_phan_bo_philippines_truoc`, `_trong`, `_sau` | 7,54 / 11,31 / 7,60 |
+| Thị phần khi bỏ Indonesia, Philippines, Malaysia, trước / trong / sau (%) | `thi_phan_bo_ba_thi_truong_truoc`, `_trong`, `_sau` | 5,48 / 4,96 / 5,71 |
+| Số nước phụ thuộc nhiều vào gạo trắng Ấn Độ (ngưỡng basmati 800 USD/tấn, phụ thuộc từ 10%) | `so_nuoc_phu_thuoc_nhieu` (ngưỡng: `nguong_basmati_usd_tan`, `nguong_phu_thuoc`) | 11 |
+| Nhóm phụ thuộc nhiều: thị phần trước / trong / sau (%), mức tăng trong lệnh cấm | `phu_thuoc_nhieu_thi_phan_truoc`, `_trong`, `_sau`; `phu_thuoc_nhieu_trong_tru_truoc_diem` | 12,61 / 18,21 / 13,72; +5,60 điểm % |
+| Nhóm phụ thuộc ít (65 nước): thị phần trước / trong / sau (%), mức tăng trong lệnh cấm | `phu_thuoc_it_so_nuoc`; `phu_thuoc_it_thi_phan_truoc`, `_trong`, `_sau`; `phu_thuoc_it_trong_tru_truoc_diem` | 15,34 / 18,67 / 16,49; +3,33 điểm % |
+| Nhóm phụ thuộc nhiều khi bỏ ba thị trường truyền thống (10 nước): mức tăng trong lệnh cấm | `phu_thuoc_nhieu_bo_ba_thi_truong_so_nuoc`, `phu_thuoc_nhieu_bo_ba_thi_truong_trong_tru_truoc_diem` | +2,42 điểm % |
+| Mức tăng trong lệnh cấm theo nhóm thu nhập: thấp và trung bình thấp (8 nước) / trung bình cao (24) / cao (44) | `thu_nhap_<nhóm>_so_nuoc`, `thu_nhap_<nhóm>_trong_tru_truoc_diem` | −2,70 / +0,21 / +0,12 điểm % |
 
 Hai số 1,71 (tổng phân rã sau so với trước) và 1,14 (phần giữ lại đến 12/2025) cùng so thị phần
 giai đoạn sau với giai đoạn trước nhưng tính theo hai cách. Phép phân rã (`b3_phan_ra_muc_tang.csv`,
 hình h2) lấy trị giá nhập bình quân mỗi tháng có báo cáo của từng nước rồi mới cộng các nước. Phần
-giữ lại (`b6_phan_giu_lai.csv`, hình h4) cộng mọi giá trị quan sát được, giống `thi_phan_chung`
-(16,03 − 14,89 = 1,14). Hai cách chỉ khác nhau khi có nước thiếu tháng báo cáo. Philippines không
+giữ lại (`b6_phan_giu_lai.csv`, hình h4) cộng mọi giá trị quan sát được, giống hiệu
+`thi_phan_chung_sau` − `thi_phan_chung_truoc` (16,03 − 14,89 = 1,14). Hai cách chỉ khác nhau khi
+có nước thiếu tháng báo cáo. Philippines không
 báo cáo tháng 10/2025; theo cách bình quân, tháng thiếu này không làm giảm trọng số của Philippines,
 nước mua phần lớn gạo từ Việt Nam, nên thị phần giai đoạn sau là 16,60% thay vì 16,03%. Ở mức tăng
 trong lệnh cấm, hai cách cùng cho 3,71. Nhóm dùng 1,14 điểm % khi nêu phần giữ lại; notebook 5.0
@@ -296,9 +300,13 @@ mục 3.2 so sánh chi tiết hai cách.
 
 **Câu hỏi 2: dư địa ngoài ba thị trường truyền thống**
 
-Năm xét là 2024. Có 37 nước đủ điều kiện (nhập từ 100 triệu USD, báo cáo từ 11 tháng), ngưỡng
-cường độ cao là 11,34 USD/người (phân vị 66,7%, khóa `nguong_cuong_do_usd_moi_nguoi`). Mười thị
-trường có cường độ cao và thị phần gạo Việt Nam giai đoạn sau dưới 5% (khóa `thi_truong_tiem_nang`):
+Năm xét là 2024. Có 37 nước đủ điều kiện (nhập từ 100 triệu USD, báo cáo từ 11 tháng, khóa
+`so_nuoc_du_dieu_kien_cuong_do`), ngưỡng cường độ cao là 11,34 USD/người (phân vị 66,7%, khóa
+`nguong_cuong_do_usd_moi_nguoi`). Mười thị trường có cường độ cao và thị phần gạo Việt Nam giai đoạn
+sau dưới 5% (khóa `so_thi_truong_tiem_nang` và `thi_truong_tiem_nang`). Cường độ, thị phần giai đoạn
+sau và giá trị nhập của từng nước lấy từ các khóa `tiem_nang_<mã nước>_usd_moi_nguoi`,
+`_thi_phan_sau`, `_nhap_trieu_usd`; điểm trung chuyển lấy từ khóa
+`thi_truong_tiem_nang_trung_chuyen`, nhóm thu nhập lấy từ `b8_cuong_do_nhap_khau.csv`:
 
 | Nước | Nhóm thu nhập | Cường độ (USD/người) | Thị phần Việt Nam giai đoạn sau (%) | Ghi chú |
 | --- | --- | --- | --- | --- |

@@ -338,13 +338,20 @@ class CuongDoNhapKhau:
             ThieuCotError: khi thiếu cột trong COT_BAT_BUOC.
             CotToanThieuError: khi một cột trong COT_CAN_GIA_TRI không có giá trị nào.
             DuLieuKhongHopLeError: khi cột period là số thay vì ngày.
-            CauHinhError: khi tham_so hoặc giai_doan thiếu khóa.
+            CauHinhError: khi tham_so hoặc giai_doan thiếu khóa, hoặc phan_vi_cuong_do_cao không
+                phải số từ 0 đến 1.
         """
         kiem_tra_bang(bang, self.COT_BAT_BUOC, self.COT_CAN_GIA_TRI, type(self).__name__)
         thieu = [khoa for khoa in self.KHOA_THAM_SO if khoa not in tham_so]
         thieu += [ten for ten in ("truoc", "sau") if ten not in giai_doan]
         if thieu:
             raise CauHinhError(f"{type(self).__name__}: cấu hình thiếu khóa {thieu}")
+        phan_vi = tham_so["phan_vi_cuong_do_cao"]
+        if not isinstance(phan_vi, (int, float)) or not 0 <= phan_vi <= 1:
+            raise CauHinhError(
+                f"{type(self).__name__}: cuong_do.phan_vi_cuong_do_cao = {phan_vi!r} "
+                "phải là số từ 0 đến 1"
+            )
         self.tham_so = dict(tham_so)
         self.ma_viet_nam = ma_viet_nam
         self.nuoc_loai = list(nuoc_loai)
@@ -1051,55 +1058,78 @@ class PhanTichThiPhanGao:
 
     def tra_loi_cau_hoi(self) -> dict[str, object]:
         """Các con số trả lời bốn vế của câu hỏi, dùng cho khóa ``ket_qua`` của tom_tat.json.
+        Mỗi khóa là một con số hoặc một chuỗi; bảng chi tiết theo nhóm và theo nước nằm ở
+        ket_qua/bang.
         Trả về:
-            Từ điển chỉ chứa kiểu ghi được ra JSON (số, chuỗi, ``None``, danh sách, từ điển).
+            Từ điển một cấp, giá trị là số, chuỗi hoặc ``None`` (không tính được).
         Ngoại lệ:
             CauHinhError, DuLieuKhongHopLeError: Khi cấu hình hoặc bảng không đủ cho một vế.
         """
         ket_qua: dict[str, object] = {"so_nuoc_trong_mau": len(self)}
-        ket_qua.update(self.thi_phan_cac_cach())
+        for ten, theo_giai_doan in self.thi_phan_cac_cach().items():
+            for giai_doan, gia_tri in theo_giai_doan.items():
+                ket_qua[f"{ten}_{giai_doan}"] = gia_tri
 
         # Vế 1a: mức tăng và phân rã
         phan_ra = self.bang_phan_ra(
             self.thi_truong, self.giai_doan, [("truoc", "trong"), ("truoc", "sau")]
         ).set_index("sang")
-        cot_phan_ra = ["trong_tung_nuoc", "co_cau", "tuong_tac", "tong"]
         ket_qua["muc_tang_trong_lenh_cam_diem"] = phan_ra.loc["trong", "tong"]
-        ket_qua["phan_ra_trong_lenh_cam_diem"] = phan_ra.loc["trong", cot_phan_ra].to_dict()
-        ket_qua["phan_ra_sau_noi_long_diem"] = phan_ra.loc["sau", cot_phan_ra].to_dict()
+        for sang, ten in (("trong", "trong_lenh_cam"), ("sau", "sau_noi_long")):
+            for thanh_phan in ("trong_tung_nuoc", "co_cau", "tuong_tac", "tong"):
+                ket_qua[f"phan_ra_{ten}_{thanh_phan}_diem"] = phan_ra.loc[sang, thanh_phan]
 
-        # Vế 1c: phần giữ lại
-        cac_moc = {"phan_giu_lai_den_12_2025": "sau", "phan_giu_lai_den_08_2025": "sau_rut_gon"}
-        for khoa, ten_sau in cac_moc.items():
+        # Vế 1c: phần giữ lại, tên khóa theo tháng cuối của giai đoạn sau trong cấu hình
+        for ten_sau in ("sau", "sau_rut_gon"):
             if ten_sau not in self.giai_doan:
                 continue
+            nam, thang = self.giai_doan[ten_sau][1].split("-")
             ba_gd = {"truoc": self.giai_doan["truoc"], "trong": self.giai_doan["trong"]}
             ba_gd["sau"] = self.giai_doan[ten_sau]
             giu_lai = self.phan_giu_lai(self.thi_truong, ba_gd, self.muc_tang_toi_thieu)
-            ket_qua[f"{khoa}_ty_le"] = giu_lai["ti_le"]
-            ket_qua[f"{khoa}_diem"] = giu_lai["con_lai_diem"]
+            ket_qua[f"phan_giu_lai_den_{thang}_{nam}_ty_le"] = giu_lai["ti_le"]
+            ket_qua[f"phan_giu_lai_den_{thang}_{nam}_diem"] = giu_lai["con_lai_diem"]
 
         # Vế 1b: nhóm theo mức phụ thuộc và thu nhập
         phu_thuoc = self.phu_thuoc_theo_nuoc
         nhieu = phu_thuoc[phu_thuoc["nhom_phu_thuoc"] == self.NHIEU]
-        ket_qua["nhom_phu_thuoc_an_do"] = {
-            "nguong_basmati_usd_tan": self.nguong_basmati,
-            "nguong_phu_thuoc": self.nguong_phu_thuoc,
-            "so_nuoc_phu_thuoc_nhieu": len(nhieu),
-            "muc_phu_thuoc": dict(zip(nhieu["ma_iso3_nuoc_nhap"], nhieu["muc_phu_thuoc"])),
-        }
-        theo_nhom = self.bang_theo_nhom().set_index("nhom")
-        for ten in (self.NHIEU, self.IT, f"{self.NHIEU}_bo_ba_thi_truong"):
-            ket_qua[ten] = theo_nhom.loc[ten].drop("loai").to_dict()
-        for loai, khoa in (("thu_nhap", "theo_nhom_thu_nhap"), ("o", "theo_o_thu_nhap_phu_thuoc")):
-            phan = theo_nhom[theo_nhom["loai"] == loai].drop(columns="loai").reset_index()
-            ket_qua[khoa] = phan.to_dict("records")
+        ket_qua["nguong_basmati_usd_tan"] = self.nguong_basmati
+        ket_qua["nguong_phu_thuoc"] = self.nguong_phu_thuoc
+        ket_qua["so_nuoc_phu_thuoc_nhieu"] = len(nhieu)
+        ket_qua["nuoc_phu_thuoc_nhieu"] = ", ".join(nhieu["ma_iso3_nuoc_nhap"])
+        for ma, muc in zip(nhieu["ma_iso3_nuoc_nhap"], nhieu["muc_phu_thuoc"]):
+            ket_qua[f"muc_phu_thuoc_{ma}"] = muc
+        # Nhóm dưới số nước này chỉ được gắn cờ, không kết luận
+        ket_qua["so_nuoc_toi_thieu_moi_nhom"] = self.so_nuoc_toi_thieu
+        theo_nhom = self.bang_theo_nhom()
+        nhom_phu_thuoc = (self.NHIEU, self.IT, f"{self.NHIEU}_bo_ba_thi_truong")
+        cot_nhom = ["so_nuoc", "thi_phan_truoc", "thi_phan_trong", "thi_phan_sau"]
+        cot_nhom += ["trong_tru_truoc_diem", "sau_tru_truoc_diem"]
+        for dong in theo_nhom.to_dict("records"):
+            if dong["loai"] in ("thu_nhap", "o"):
+                tien_to = "thu_nhap_" + dong["nhom"].replace("__", "_")
+            elif dong["nhom"] in nhom_phu_thuoc:
+                tien_to = dong["nhom"]
+            else:
+                continue
+            for cot in cot_nhom:
+                if cot in dong:
+                    ket_qua[f"{tien_to}_{cot}"] = dong[cot]
 
         # Vế 2: cường độ nhập khẩu
         cuong_do = CuongDoNhapKhau.tu_cau_hinh(self._bang, self._cau_hinh)
+        tiem_nang = cuong_do.thi_truong_tiem_nang
+        trung_chuyen = tiem_nang["la_diem_trung_chuyen"].astype(bool)
         ket_qua["so_nuoc_du_dieu_kien_cuong_do"] = len(cuong_do)
         ket_qua["nguong_cuong_do_usd_moi_nguoi"] = cuong_do.nguong
-        ket_qua["thi_truong_tiem_nang"] = cuong_do.thi_truong_tiem_nang.to_dict("records")
+        ket_qua["so_thi_truong_tiem_nang"] = len(tiem_nang)
+        ket_qua["thi_truong_tiem_nang"] = ", ".join(tiem_nang["ma_iso3_nuoc_nhap"])
+        ket_qua["thi_truong_tiem_nang_trung_chuyen"] = ", ".join(
+            tiem_nang.loc[trung_chuyen, "ma_iso3_nuoc_nhap"]
+        )
+        for dong in tiem_nang.to_dict("records"):
+            for cot in ("nhap_trieu_usd", "usd_moi_nguoi", "thi_phan_sau"):
+                ket_qua[f"tiem_nang_{dong['ma_iso3_nuoc_nhap']}_{cot}"] = dong[cot]
         return self.sach_json(ket_qua)
 
     @staticmethod
@@ -1147,7 +1177,8 @@ def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
     Tham số:
         df: bảng dữ liệu đã làm sạch (kết quả lam_sach).
     Trả về:
-        Từ điển dùng cho khóa "ket_qua" trong tom_tat.json, chỉ gồm kiểu ghi được ra JSON.
+        Từ điển dùng cho khóa "ket_qua" trong tom_tat.json; mỗi khóa là một con số hoặc một
+        chuỗi (None khi không tính được).
     Ngoại lệ:
         DuLieuKhongHopLeError: khi bảng rỗng, thiếu cột hoặc không có nước nào trong mẫu.
         CauHinhError: khi cau_hinh.yaml thiếu khóa cần dùng.
