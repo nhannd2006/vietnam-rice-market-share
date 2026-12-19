@@ -113,9 +113,17 @@ class VeBieuDo:
         """Đổi "2025-12" thành "12/2025"."""
         return pd.Period(thang, "M").strftime("%m/%Y")
 
+    @staticmethod
+    def _phay(so: float, mau: str) -> str:
+        """Định dạng số theo mẫu rồi đổi dấu chấm thập phân thành dấu phẩy."""
+        return format(so, mau).replace(".", ",")
+
     def _luu(self, hinh, thu_muc: Path, ten_tep: str) -> Path:
         """Lưu hình vào thư mục ra rồi đóng hình."""
         tep = thu_muc / ten_tep
+        from matplotlib.ticker import FuncFormatter
+        for truc in hinh.axes:
+            truc.yaxis.set_major_formatter(FuncFormatter(lambda v, _: self._phay(v, "g")))
         hinh.savefig(tep, dpi=self.dpi, bbox_inches="tight")
         self._plt().close(hinh)
         nhat_ky.info("Đã vẽ %s", tep.name)
@@ -209,7 +217,7 @@ class VeBieuDo:
         truc.scatter(vi_tri, bang["tong"], color="black", zorder=3, label="Tổng")
         for x, tong in zip(vi_tri, bang["tong"]):
             truc.annotate(
-                f"{tong:+.2f}",
+                self._phay(tong, "+.2f"),
                 (x, tong),
                 xytext=(0, 8),
                 textcoords="offset points",
@@ -258,7 +266,10 @@ class VeBieuDo:
         ]
         truc.set_xticks(vi_tri, nhan, rotation=30, ha="right", fontsize=8)
         truc.set_ylim(bottom=0)
-        truc.set_title("Thị phần Việt Nam theo nhóm nước (gạch chéo: nhóm quá ít nước)")
+        tieu_de = "Thị phần Việt Nam theo nhóm nước"
+        if bang["co_mau_nho"].any():
+            tieu_de += " (gạch chéo: nhóm quá ít nước)"
+        truc.set_title(tieu_de)
         truc.set_xlabel("Nhóm nước")
         truc.set_ylabel("Thị phần (%)")
         truc.legend(fontsize=8)
@@ -345,20 +356,52 @@ class VeBieuDo:
                 | (bang["usd_moi_nguoi"] >= self.cuong_do.nguong)
                 | (thi_phan >= 10)
             )
-            for dong in bang[ghi_ten].itertuples():
+            # Chốt giới hạn trục trước khi đổi tọa độ dữ liệu sang điểm ảnh
+            truc.autoscale_view()
+            truc.set_ylim(bottom=0)
+            px = hinh.dpi / 72
+            # Thử lần lượt: phải, trái, dưới, rồi đẩy dần lên trên
+            ung_vien = [
+                (4, 3, "left"), (-4, 3, "right"), (4, -10, "left"), (-4, -10, "right"),
+                (4, 12, "left"), (-4, 12, "right"), (4, 21, "left"), (-4, 21, "right"),
+                (4, 30, "left"), (-4, 30, "right"),
+            ]
+            da_dat: list[tuple[float, float, float, float]] = []
+            khung = truc.bbox.extents
+            for dong in bang[ghi_ten].sort_values("usd_moi_nguoi").itertuples():
+                x, y = dong.usd_moi_nguoi, float(np.nan_to_num(dong.thi_phan_sau))
+                diem_x, diem_y = truc.transData.transform((x, y))
+                rong, cao = 4.6 * len(dong.ma_iso3_nuoc_nhap) * px, 8 * px
+                for dx, dy, ha in ung_vien:
+                    x0 = diem_x + dx * px - (rong if ha == "right" else 0)
+                    y0 = diem_y + dy * px
+                    hop = (x0, y0, x0 + rong, y0 + cao)
+                    trong_khung = khung[0] <= x0 and hop[2] <= khung[2]
+                    trong_khung = trong_khung and khung[1] <= y0 and hop[3] <= khung[3]
+                    chong = any(
+                        x0 < b[2] and b[0] < hop[2] and y0 < b[3] and b[1] < hop[3]
+                        for b in da_dat
+                    )
+                    if trong_khung and not chong:
+                        break
+                da_dat.append(hop)
                 truc.annotate(
                     dong.ma_iso3_nuoc_nhap,
-                    (dong.usd_moi_nguoi, np.nan_to_num(dong.thi_phan_sau)),
-                    xytext=(4, 3),
+                    (x, y),
+                    xytext=(dx, dy),
                     textcoords="offset points",
+                    ha=ha,
                     fontsize=7,
+                    arrowprops={"arrowstyle": "-", "color": "#999999", "lw": 0.5}
+                    if abs(dy) > 3 or dx < 0
+                    else None,
                 )
             truc.axvline(
                 self.cuong_do.nguong,
                 color="#555555",
                 linestyle="--",
                 linewidth=0.8,
-                label=f"Ngưỡng cường độ cao ({self.cuong_do.nguong:.1f} USD/người)",
+                label=f"Ngưỡng cường độ cao ({self._phay(self.cuong_do.nguong, '.1f')} USD/người)",
             )
             nguong_tp = self.cuong_do.tham_so["thi_phan_thap_phan_tram"]
             truc.axhline(
@@ -372,7 +415,8 @@ class VeBieuDo:
             truc.scatter([], [], color="#8c8c8c", marker="s", label="Điểm trung chuyển")
             truc.legend(fontsize=8)
         truc.set_ylim(bottom=0)
-        truc.ticklabel_format(axis="x", style="plain", useOffset=False)
+        from matplotlib.ticker import FuncFormatter
+        truc.xaxis.set_major_formatter(FuncFormatter(lambda v, _: self._phay(v, "g")))
         nam = self.cuong_do.tham_so["nam"]
         truc.set_title(f"Cường độ nhập khẩu gạo năm {nam} và thị phần Việt Nam")
         truc.set_xlabel(f"Cường độ nhập khẩu năm {nam} (USD/người)")
