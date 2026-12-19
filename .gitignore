@@ -222,7 +222,7 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 
-# Dữ liệu và kết quả chạy (không đưa lên GitHub)
+# Dữ liệu và kết quả chạy. Dữ liệu thô (data/raw/ và ba tệp của data/external/) đưa lên bằng git add -f
 /data/
 .venv/
 __pycache__/
