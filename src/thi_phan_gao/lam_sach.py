@@ -343,11 +343,17 @@ class BuocChuyenKieu(BuocLamSach):
         """Trả về tên ngắn dùng trong nhật ký và thông báo lỗi."""
         return "chuyen_kieu"
 
+    @staticmethod
+    def _chuan_hoa_chuoi(cot: pd.Series) -> pd.Series:
+        """Bỏ khoảng trắng hai đầu và đuôi .0 do đọc kỳ hoặc mã nước dưới dạng số thực."""
+        chuoi = cot.astype("string").str.strip()
+        return chuoi.str.replace(r"\.0+$", "", regex=True)
+
     def _chuyen_ky(self, cot: pd.Series) -> pd.Series:
         if pd.api.types.is_datetime64_any_dtype(cot.dtype):
             ky = cot.dt.strftime("%Y%m").astype("string")
         else:
-            ky = cot.astype("string").str.strip().str.replace(r"\.0+$", "", regex=True)
+            ky = self._chuan_hoa_chuoi(cot)
         ky = ky.where(ky.str.fullmatch(r"[0-9]{6}", na=False))
         ngay = pd.to_datetime(ky, format="%Y%m", errors="coerce")
         if ngay.isna().any():
@@ -356,7 +362,7 @@ class BuocChuyenKieu(BuocLamSach):
         return ngay
 
     def _chuyen_ma_nuoc(self, cot: pd.Series) -> pd.Series:
-        ma = cot.astype("string").str.strip().str.replace(r"\.0+$", "", regex=True)
+        ma = self._chuan_hoa_chuoi(cot)
         sai = ma.notna() & ~ma.str.fullmatch(r"[0-9]{1,3}", na=False)
         if sai.any():
             raise DuLieuKhongHopLeError(
@@ -366,8 +372,12 @@ class BuocChuyenKieu(BuocLamSach):
 
     @staticmethod
     def _doc_so(cot: pd.Series) -> pd.Series:
-        la_boolean = cot.astype("string").isin(("True", "False"))
-        so = pd.to_numeric(cot.mask(la_boolean), errors="coerce").astype("float64")
+        """Chuyển sang số và để trống giá trị logic, số vô cực hoặc dữ liệu không đọc được."""
+        la_logic = cot.astype("string").isin(["True", "False"])
+        cot = cot.where(~la_logic)
+
+        so = pd.to_numeric(cot, errors="coerce")
+        so = so.astype("float64")
         return so.where(np.isfinite(so))
 
     @staticmethod
@@ -396,12 +406,14 @@ class BuocChuyenKieu(BuocLamSach):
         net_wgt = self._doc_so(bang["netWgt"])
         qty = self._doc_so(bang["qty"])
         don_vi = self._doc_so(bang["qtyUnitCode"])
-        kg_bang_khong = net_wgt.eq(0)
-        don_vi_thieu = don_vi.eq(self.ma_don_vi_thieu)
+        kg_bang_khong = net_wgt == 0
+        don_vi_thieu = don_vi == self.ma_don_vi_thieu
 
-        cot_moi["netWgt"] = net_wgt.where(net_wgt.gt(0))
-        cot_moi["qty"] = qty.where(qty.ge(0))
-        ma_hop_le = don_vi.gt(0) & don_vi.lt(2**63) & don_vi.mod(1).eq(0)
+        cot_moi["netWgt"] = net_wgt.where(net_wgt > 0)
+        cot_moi["qty"] = qty.where(qty >= 0)
+
+        # Mã đơn vị phải là số nguyên dương trong giới hạn Int64.
+        ma_hop_le = (don_vi > 0) & (don_vi < 2**63) & (don_vi % 1 == 0)
         cot_moi["qtyUnitCode"] = don_vi.where(ma_hop_le).astype("Int64")
 
         so_khoi_luong_bang_khong = int(kg_bang_khong.sum())
@@ -410,14 +422,16 @@ class BuocChuyenKieu(BuocLamSach):
         kieu_sai = 0
         for ten, gia_tri in cot_moi.items():
             kieu_sai += self._dem_o_doi(bang[ten], gia_tri)
+        # Hai loại ô đã tính vào gia_tri_thieu chỉ được đếm một lần.
         kieu_sai -= gia_tri_thieu
-        co_so_sanh = (
-            cot_moi["qtyUnitCode"].eq(self.ma_don_vi_kg).fillna(False)
-            & cot_moi["qty"].gt(0)
-            & cot_moi["netWgt"].notna()
-        )
+
+        # Chỉ so sánh khi cùng đơn vị kg và cả hai số lượng đều dương.
+        la_kg = (cot_moi["qtyUnitCode"] == self.ma_don_vi_kg).fillna(False)
+        co_so_sanh = la_kg & (cot_moi["qty"] > 0) & cot_moi["netWgt"].notna()
+
         chenh_lech = (cot_moi["qty"] - cot_moi["netWgt"]).abs()
-        vuot_nguong = chenh_lech.gt(self.ty_le_lech_so_luong * cot_moi["netWgt"])
+        nguong = self.ty_le_lech_so_luong * cot_moi["netWgt"]
+        vuot_nguong = chenh_lech > nguong
         cot_moi["co_lech_so_luong"] = vuot_nguong.astype("boolean").where(co_so_sanh)
         cot_moi["thang"] = cot_moi["period"].dt.to_period("M")
         nhat_ky.info(
