@@ -1514,7 +1514,8 @@ class BoLamSach:
                     f"Bước {buoc.ten}: ap_dung() phải trả về DataFrame, "
                     f"nhận {type(bang).__name__}"
                 )
-            so_dem_cac_buoc.append(bang.attrs.pop(KHOA_THONG_KE_LAM_SACH, {}))
+            so_dem = bang.attrs.pop(KHOA_THONG_KE_LAM_SACH, {})
+            so_dem_cac_buoc.append(so_dem)
             nhat_ky.info("Làm sạch [%s]: %d dòng vào, %d dòng ra", buoc.ten, so_dong_vao, len(bang))
         bang.attrs[KHOA_THONG_KE_LAM_SACH] = BaoCaoLamSach.tong_hop(so_dem_cac_buoc)
         return bang
@@ -1538,7 +1539,8 @@ class BaoCaoLamSach:
         """
         self._so_dong_truoc = len(truoc)
         self._so_dong_sau = len(sau)
-        self._thong_ke = self.tong_hop((sau.attrs.get(KHOA_THONG_KE_LAM_SACH, {}),))
+        so_dem = sau.attrs.get(KHOA_THONG_KE_LAM_SACH, {})
+        self._thong_ke = self.tong_hop([so_dem])
 
     @classmethod
     def tong_hop(cls, so_dem_cac_buoc: Iterable[Mapping[str, int]]) -> dict[str, int]:
@@ -1551,7 +1553,10 @@ class BaoCaoLamSach:
         Ngoai le:
             DuLieuKhongHopLeError: khi gặp khóa lạ hoặc số đếm không hợp lệ.
         """
-        tong = dict.fromkeys(cls.KHOA, 0)
+        tong = {}
+        for khoa in cls.KHOA:
+            tong[khoa] = 0
+
         for so_dem in so_dem_cac_buoc:
             if not isinstance(so_dem, Mapping):
                 raise DuLieuKhongHopLeError("Mỗi bước phải báo số đếm theo dạng từ điển")
