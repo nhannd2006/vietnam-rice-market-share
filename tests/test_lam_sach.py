@@ -744,7 +744,12 @@ def test_chuyen_kieu_chuan_hoa_va_dem_o() -> None:
     }
     chay_lai = bo.ap_dung(sau)
     pd.testing.assert_frame_equal(chay_lai, sau)
-    assert thong_ke_lam_sach(sau, chay_lai) == dict.fromkeys(BaoCaoLamSach.KHOA, 0)
+    assert thong_ke_lam_sach(sau, chay_lai) == {
+        "gia_tri_thieu": 0,
+        "ban_ghi_trung": 0,
+        "kieu_sai": 0,
+        "danh_muc_chuan_hoa": 0,
+    }
 
 
 def test_chuyen_kieu_chi_so_sanh_luong_co_don_vi_kg() -> None:
@@ -770,13 +775,93 @@ def test_chuyen_kieu_chi_so_sanh_luong_co_don_vi_kg() -> None:
     assert sau["netWgt"].iloc[5:].isna().all()
 
 
-@pytest.mark.parametrize(("cot", "gia_tri"), [("period", "202313"), ("partnerCode", "70A")])
-def test_chuyen_kieu_bao_loi_khoa_sai_dinh_dang(cot: str, gia_tri: str) -> None:
-    buoc = BuocChuyenKieu.tu_cau_hinh(CauHinh.tu_tep(CAU_HINH_TEP))
-    bang = pd.DataFrame([dong_nhap(704, 100)]).assign(netWgt=100, qty=100, qtyUnitCode=8)
-    bang[cot] = gia_tri
-    with pytest.raises(DuLieuKhongHopLeError, match=cot):
+def tao_bang_chuyen_kieu() -> pd.DataFrame:
+    """Tạo một giao dịch hợp lệ để mỗi kiểm thử thay các ô cần kiểm tra."""
+    bang = pd.DataFrame([dong_nhap(704, 100)])
+    bang["netWgt"] = 100
+    bang["qty"] = 100
+    bang["qtyUnitCode"] = 8
+    return bang
+
+
+def tao_buoc_chuyen_kieu() -> BuocChuyenKieu:
+    """Đọc mã đơn vị và ngưỡng so sánh từ cấu hình của nhóm."""
+    cau_hinh = CauHinh.tu_tep(CAU_HINH_TEP)
+    return BuocChuyenKieu.tu_cau_hinh(cau_hinh)
+
+
+def test_chuyen_kieu_ky_khong_hop_le() -> None:
+    buoc = tao_buoc_chuyen_kieu()
+    bang = tao_bang_chuyen_kieu()
+    bang["period"] = "202313"
+
+    with pytest.raises(DuLieuKhongHopLeError, match="period"):
         buoc.ap_dung(bang)
+
+
+def test_chuyen_kieu_ma_nuoc_khong_hop_le() -> None:
+    buoc = tao_buoc_chuyen_kieu()
+    bang = tao_bang_chuyen_kieu()
+    bang["partnerCode"] = "70A"
+
+    with pytest.raises(DuLieuKhongHopLeError, match="partnerCode"):
+        buoc.ap_dung(bang)
+
+
+def test_chuyen_kieu_ky_thieu_chu_so() -> None:
+    buoc = tao_buoc_chuyen_kieu()
+    bang = tao_bang_chuyen_kieu()
+    bang["period"] = "20231"
+
+    with pytest.raises(DuLieuKhongHopLeError, match="period"):
+        buoc.ap_dung(bang)
+
+
+def test_chuyen_kieu_ma_nuoc_bon_chu_so() -> None:
+    buoc = tao_buoc_chuyen_kieu()
+    bang = tao_bang_chuyen_kieu()
+    bang["partnerCode"] = "1234"
+
+    with pytest.raises(DuLieuKhongHopLeError, match="partnerCode"):
+        buoc.ap_dung(bang)
+
+
+def test_chuyen_kieu_nguong_lon_hon_mot() -> None:
+    with pytest.raises(CauHinhError, match="ty_le_lech_so_luong"):
+        BuocChuyenKieu(ma_don_vi_kg=8, ma_don_vi_thieu=-1, ty_le_lech_so_luong=1.1)
+
+
+def test_chuyen_kieu_so_luong_la_gia_tri_logic() -> None:
+    buoc = tao_buoc_chuyen_kieu()
+    bang = tao_bang_chuyen_kieu()
+    bang["netWgt"] = True
+    bang["qty"] = False
+
+    sau = buoc.ap_dung(bang)
+
+    assert pd.isna(sau.at[0, "netWgt"])
+    assert pd.isna(sau.at[0, "qty"])
+    assert pd.isna(sau.at[0, "co_lech_so_luong"])
+
+
+def test_chuyen_kieu_hai_o_thieu_tren_cung_mot_dong() -> None:
+    buoc = tao_buoc_chuyen_kieu()
+    bang = tao_bang_chuyen_kieu()
+    bang["netWgt"] = 0
+    bang["qtyUnitCode"] = -1
+
+    sau = buoc.ap_dung(bang)
+
+    assert pd.isna(sau.at[0, "netWgt"])
+    assert pd.isna(sau.at[0, "qtyUnitCode"])
+    assert sau.at[0, "primaryValue"] == 100
+    # Chỉ kỳ và hai mã nước được tính vào kieu_sai.
+    assert thong_ke_lam_sach(bang, sau) == {
+        "gia_tri_thieu": 2,
+        "ban_ghi_trung": 0,
+        "kieu_sai": 3,
+        "danh_muc_chuan_hoa": 0,
+    }
 
 
 def test_chuyen_kieu_noi_giu_dong_tong_va_ghep_nguon_phu() -> None:
