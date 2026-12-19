@@ -267,6 +267,7 @@ Các con số dưới đây lấy từ khóa `"ket_qua"` của `ket_qua/tom_tat.
 phân. Mỗi khóa trong `"ket_qua"` là một con số hoặc một chuỗi; bảng đầy đủ theo nhóm và theo nước
 nằm ở `ket_qua/bang/`. Thị phần tính bằng % trị giá nhập khẩu gạo (HS 1006) của 76 nước trong mẫu;
 giai đoạn trước là 01/2021–06/2023, trong là 08/2023–09/2024, sau là 11/2024–12/2025.
+Tháng 07/2023 và 10/2024 là tháng chuyển tiếp nên không thuộc giai đoạn nào.
 
 **Câu hỏi 1: biến động và mức giữ lại thị phần**
 
@@ -301,11 +302,13 @@ mục 3.2 so sánh chi tiết hai cách.
 **Câu hỏi 2: dư địa ngoài ba thị trường truyền thống**
 
 Năm xét là 2024. Có 37 nước đủ điều kiện (nhập từ 100 triệu USD, báo cáo từ 11 tháng, khóa
-`so_nuoc_du_dieu_kien_cuong_do`), ngưỡng cường độ cao là 11,34 USD/người (phân vị 66,7%, khóa
-`nguong_cuong_do_usd_moi_nguoi`). Mười thị trường có cường độ cao và thị phần gạo Việt Nam giai đoạn
-sau dưới 5% (khóa `so_thi_truong_tiem_nang` và `thi_truong_tiem_nang`). Cường độ, thị phần giai đoạn
-sau và giá trị nhập của từng nước lấy từ các khóa `tiem_nang_<mã nước>_usd_moi_nguoi`,
-`_thi_phan_sau`, `_nhap_trieu_usd`; điểm trung chuyển lấy từ khóa
+`so_nuoc_du_dieu_kien_cuong_do`). Danh sách này chọn riêng theo năm 2024, 29 trong 37 nước thuộc mẫu
+76 nước. Ngưỡng cường độ cao là 11,34 USD/người (phân vị 66,7%, khóa
+`nguong_cuong_do_usd_moi_nguoi`).
+Mười thị trường có cường độ cao và thị phần gạo Việt Nam giai đoạn sau dưới 5% (khóa
+`so_thi_truong_tiem_nang` và `thi_truong_tiem_nang`). Cường độ, thị phần giai đoạn sau và giá trị
+nhập của từng nước lấy từ các khóa `tiem_nang_<mã nước>_usd_moi_nguoi`, `_thi_phan_sau`,
+`_nhap_trieu_usd`; điểm trung chuyển lấy từ khóa
 `thi_truong_tiem_nang_trung_chuyen`, nhóm thu nhập lấy từ `b8_cuong_do_nhap_khau.csv`:
 
 | Nước | Nhóm thu nhập | Cường độ (USD/người) | Thị phần Việt Nam giai đoạn sau (%) | Ghi chú |
@@ -320,6 +323,9 @@ sau và giá trị nhập của từng nước lấy từ các khóa `tiem_nang_
 | Israel | Cao | 15,90 | 3,95 | |
 | Cộng hòa Dominica | Trung bình cao | 15,09 | 0,47 | |
 | Zimbabwe | Trung bình thấp | 11,45 | 0,00 | |
+
+Ở giai đoạn sau, Kuwait và Palestine chỉ báo cáo 2 trong 14 tháng, Zimbabwe 3 tháng, Oman 7 tháng
+(cột `ty_le_thang_sau` của `b1_muc_do_bao_cao.csv`).
 
 ---
 
