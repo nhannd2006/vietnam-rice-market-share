@@ -1,6 +1,6 @@
 """Kiểm thử cho src/thi_phan_gao/nap.py: các nguồn, bộ nguồn, ghép nguồn, tải, lịch chính sách.
 
-Dữ liệu mẫu nằm trong tests/du_lieu_mau/ (V05). Phần tải dùng một nguồn giả kế thừa NguonApi:
+Dữ liệu mẫu nằm trong tests/du_lieu_mau/. Phần tải dùng một nguồn giả kế thừa NguonApi:
 tai_tep trả kết quả soạn sẵn nên không gọi mạng. Riêng tai_tep được kiểm bằng cách thay
 urllib.request.urlopen bằng hàm giả, để xem yêu cầu gửi đi có đúng tiêu đề HTTP không.
 """
@@ -647,7 +647,7 @@ def test_tai_toan_bo_tep_comtrade_hong_bao_loi_neu_ten_tep_va_khong_ghi_de(tmp_p
     cau_hinh = tao_cau_hinh(tmp_path)
     dien_du_tep(cau_hinh)
     hong = tmp_path / "data/raw/un_comtrade/1006_xuat/202103.json"
-    hong.write_text("{khong phai json", encoding="utf-8")
+    hong.write_text("{không phải json", encoding="utf-8")
     truoc = bam_thu_muc(tmp_path / "data")
     with pytest.raises(TaiDuLieuError, match="202103.json"):
         tai_toan_bo(cau_hinh)
@@ -664,7 +664,7 @@ def test_tai_du_lieu_error_la_con_cua_nguon_du_lieu_error():
     assert issubclass(TaiDuLieuError, NguonDuLieuError)
 
 
-# ---------------------------------------------------------------- NguonCsv và LichChinhSach (V09)
+# ---------------------------------------------------------------- NguonCsv và LichChinhSach
 
 
 COT_SU_KIEN = {

@@ -17,10 +17,6 @@ DUONG_DAN_CAU_HINH = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
 nhat_ky = logging.getLogger(__name__)
 
 
-# ======================================================================
-# KHOI: VeBieuDo | Phu trach: Phong | Viec: V19
-# Can co (muc 10.2): (xem muc 10.2)
-# ======================================================================
 class VeBieuDo:
     """Vẽ và lưu năm biểu đồ PNG cho bốn vế của câu hỏi."""
 
@@ -31,11 +27,15 @@ class VeBieuDo:
         "h4_phan_giu_lai.png",
         "h5_cuong_do_va_thi_phan.png",
     )
-    MAU_GIAI_DOAN = {"truoc": "#dbe7f3", "trong": "#fde2c8", "sau": "#dcefd9"}
+    MAU_GIAI_DOAN = {"truoc": "#dbe7f3", "trong": "#fde2c8", "sau": "#dcefd9"}  # noqa: RUF012
     MAU_CHINH = "#1f5f99"
     MAU_PHU = "#d9822b"
-    MAU_THANH_PHAN = {"trong_tung_nuoc": "#1f5f99", "co_cau": "#d9822b", "tuong_tac": "#8c8c8c"}
-    TEN_HIEN_THI = {
+    MAU_THANH_PHAN = {  # noqa: RUF012
+        "trong_tung_nuoc": "#1f5f99",
+        "co_cau": "#d9822b",
+        "tuong_tac": "#8c8c8c",
+    }
+    TEN_HIEN_THI = {  # noqa: RUF012
         "truoc": "Trước lệnh cấm",
         "trong": "Trong lệnh cấm",
         "sau": "Sau nới lỏng",
@@ -48,7 +48,7 @@ class VeBieuDo:
         "thap_va_trung_binh_thap": "Thấp và trung bình thấp",
         "khong_ro": "Không rõ",
     }
-    TEN_THANH_PHAN = {
+    TEN_THANH_PHAN = {  # noqa: RUF012
         "trong_tung_nuoc": "Trong từng nước",
         "co_cau": "Cơ cấu",
         "tuong_tac": "Tương tác",
@@ -56,14 +56,12 @@ class VeBieuDo:
 
     def __init__(self, bang: pd.DataFrame, cau_hinh: CauHinh | Mapping[str, object]) -> None:
         """Dựng bộ vẽ từ bảng sạch và cấu hình.
-
-        Tham so:
+        Tham số:
             bang: Bảng do lam_sach trả về.
             cau_hinh: Đối tượng ``CauHinh`` hoặc từ điển cùng cấu trúc; dùng mục ``bieu_do``
                 (dpi, mã sự kiện vẽ vạch), ``su_kien`` (ký tự nối mã) và các mục mà
                 ``PhanTichThiPhanGao``, ``CuongDoNhapKhau`` cần.
-
-        Ngoai le:
+        Ngoại lệ:
             BangRongError: Khi bảng rỗng.
             CauHinhError: Khi cấu hình thiếu khóa.
             DuLieuKhongHopLeError: Khi bảng không đủ cho phần phân tích.
@@ -89,7 +87,7 @@ class VeBieuDo:
         """Số hình lớp này vẽ."""
         return len(self.TEN_TEP)
 
-    # ------------------------------------------------------------------ phần chung
+    # Phần dùng chung cho các hình
 
     @staticmethod
     def _plt():
@@ -130,9 +128,8 @@ class VeBieuDo:
         return tep
 
     def thang_bat_dau_su_kien(self) -> dict[str, pd.Timestamp]:
-        """Tháng đầu tiên mỗi sự kiện cần vẽ vạch xuất hiện trong cột ``su_kien_hieu_luc`` (V09).
-
-        Tra ve:
+        """Tháng đầu tiên mỗi sự kiện cần vẽ vạch xuất hiện trong cột ``su_kien_hieu_luc``.
+        Trả về:
             Từ điển {mã sự kiện: ngày đầu tháng}; sự kiện không có trong bảng bị bỏ qua, bảng
             không có cột ``su_kien_hieu_luc`` thì từ điển rỗng.
         """
@@ -150,7 +147,7 @@ class VeBieuDo:
             ma: dau_tien[ma].to_timestamp() for ma in self.su_kien_ve_vach if ma in dau_tien.index
         }
 
-    # ------------------------------------------------------------------ từng hình
+    # Từng hình
 
     def ve_thi_phan_theo_thang(self, thu_muc: Path) -> Path:
         """h1: thị phần Việt Nam theo tháng, tô nền ba giai đoạn, vạch các sự kiện chính."""
@@ -173,7 +170,8 @@ class VeBieuDo:
             markersize=3,
             label="Thị phần Việt Nam",
         )
-        for ma, ngay_su_kien in self.thang_bat_dau_su_kien().items():
+        cac_moc = self.thang_bat_dau_su_kien()
+        for ma, ngay_su_kien in cac_moc.items():
             truc.axvline(ngay_su_kien, color="#555555", linestyle="--", linewidth=0.8)
             truc.annotate(
                 ma,
@@ -182,6 +180,16 @@ class VeBieuDo:
                 xytext=(2, -12),
                 textcoords="offset points",
                 fontsize=8,
+            )
+        if cac_moc:
+            # Một mục chú giải chung cho các vạch sự kiện
+            truc.plot(
+                [],
+                [],
+                color="#555555",
+                linestyle="--",
+                linewidth=0.8,
+                label="Mốc sự kiện (mã trong moc_su_kien.csv)",
             )
         truc.set_ylim(0, theo_thang["thi_phan_viet_nam"].max() * 1.15)
         truc.set_title(f"Thị phần gạo Việt Nam theo tháng ({len(self.phan_tich)} nước trong mẫu)")
@@ -217,7 +225,7 @@ class VeBieuDo:
         truc.scatter(vi_tri, bang["tong"], color="black", zorder=3, label="Tổng")
         for x, tong in zip(vi_tri, bang["tong"]):
             truc.annotate(
-                self._phay(tong, "+.2f"),
+                f"{tong:+.2f}".replace(".", ","),
                 (x, tong),
                 xytext=(0, 8),
                 textcoords="offset points",
@@ -396,12 +404,13 @@ class VeBieuDo:
                     if abs(dy) > 3 or dx < 0
                     else None,
                 )
+            nguong = f"{self.cuong_do.nguong:.1f}".replace(".", ",")
             truc.axvline(
                 self.cuong_do.nguong,
                 color="#555555",
                 linestyle="--",
                 linewidth=0.8,
-                label=f"Ngưỡng cường độ cao ({self._phay(self.cuong_do.nguong, '.1f')} USD/người)",
+                label=f"Ngưỡng cường độ cao ({nguong} USD/người)",
             )
             nguong_tp = self.cuong_do.tham_so["thi_phan_thap_phan_tram"]
             truc.axhline(
@@ -409,10 +418,21 @@ class VeBieuDo:
                 color="#555555",
                 linestyle=":",
                 linewidth=0.8,
-                label=f"Thị phần thấp (dưới {nguong_tp:g}%)",
+                label=f"Thị phần thấp (dưới {nguong_tp:g}%)".replace(".", ","),
             )
             truc.scatter([], [], color=self.MAU_PHU, label="Thị trường tiềm năng")
+            truc.scatter([], [], color=self.MAU_CHINH, label="Nước khác đủ điều kiện")
             truc.scatter([], [], color="#8c8c8c", marker="s", label="Điểm trung chuyển")
+            # Chú giải cỡ chấm: mức nhập tối thiểu và mức nhập lớn nhất
+            lon_nhat = bang["nhap_trieu_usd"].max()
+            for muc in (self.cuong_do.tham_so["nhap_khau_toi_thieu_trieu_usd"], lon_nhat):
+                truc.scatter(
+                    [],
+                    [],
+                    s=20 + 300 * muc / lon_nhat,
+                    color="#bbbbbb",
+                    label=f"Nhập {muc:,.0f} triệu USD/năm".replace(",", "."),
+                )
             truc.legend(fontsize=8)
         truc.set_ylim(bottom=0)
         from matplotlib.ticker import FuncFormatter
@@ -425,11 +445,9 @@ class VeBieuDo:
 
     def ve_tat_ca(self, thu_muc_ra: str | Path) -> list[Path]:
         """Vẽ đủ năm hình vào một thư mục (tạo thư mục nếu chưa có).
-
-        Tham so:
+        Tham số:
             thu_muc_ra: Thư mục lưu hình; chỉ ghi vào thư mục này.
-
-        Tra ve:
+        Trả về:
             Danh sách năm đường dẫn theo thứ tự h1 đến h5.
         """
         thu_muc = Path(thu_muc_ra)
@@ -443,20 +461,14 @@ class VeBieuDo:
         ]
 
 
-# ======================================================================
-# KHOI: ham cong khai (muc 5.2) - vo mong: tao doi tuong lop roi goi phuong thuc
-# ======================================================================
-
-
 def ve_bieu_do(df: pd.DataFrame, thu_muc_ra: str | Path) -> list[Path]:
     """Vẽ và lưu các biểu đồ .png (>= 150 dpi) vào thu_muc_ra.
-
-    Tham so:
+    Tham số:
         df: bảng dữ liệu đã làm sạch (kết quả lam_sach).
         thu_muc_ra: thư mục lưu hình.
-    Tra ve:
+    Trả về:
         Danh sách đường dẫn các tệp hình đã lưu (h1 đến h5).
-    Ngoai le:
+    Ngoại lệ:
         BangRongError: khi bảng rỗng.
         CauHinhError: khi cau_hinh.yaml thiếu khóa cần dùng.
         DuLieuKhongHopLeError: khi bảng thiếu cột hoặc không có nước nào trong mẫu.

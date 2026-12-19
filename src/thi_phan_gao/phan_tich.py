@@ -1,4 +1,4 @@
-"""Lop va ham tong hop, tra loi cau hoi nghien cuu."""
+"""Lớp và hàm tổng hợp, trả lời câu hỏi nghiên cứu."""
 
 from __future__ import annotations
 
@@ -24,13 +24,8 @@ DUONG_DAN_CAU_HINH = Path(__file__).resolve().parents[2] / "cau_hinh.yaml"
 nhat_ky = logging.getLogger(__name__)
 
 
-# ======================================================================
-# KHOI: ThiTruongNhapKhau | Phu trach: <ten> | Viec: <Vxx>
-# Can co (muc 10.2): __len__, __getitem__ (loc giai doan), @property thi_phan_viet_nam
-# ======================================================================
 class ThiTruongNhapKhau:
     """Số liệu nhập khẩu gạo của một nước theo tháng và theo nguồn cung.
-
     Chỉ giữ các tháng nước đó có báo cáo: tháng thiếu không được điền 0.
     """
 
@@ -41,14 +36,12 @@ class ThiTruongNhapKhau:
 
     def __init__(self, ma_iso3: str, bang: pd.DataFrame, ma_viet_nam: str) -> None:
         """Khởi tạo thị trường nhập khẩu của một quốc gia.
-
-        Tham so:
+        Tham số:
             ma_iso3: Mã ISO-3 của nước nhập khẩu.
             bang: Các dòng dữ liệu của nước đó, có đủ cột ``period``, ``nguon_cung``,
                 ``primaryValue``.
             ma_viet_nam: Giá trị của ``nguon_cung`` ứng với Việt Nam.
-
-        Ngoai le:
+        Ngoại lệ:
             ThieuCotError: Khi ``bang`` thiếu ít nhất một cột bắt buộc.
             DuLieuKhongHopLeError: Khi cột ``period`` chứa giá trị không đổi sang ngày tháng được.
         """
@@ -83,19 +76,16 @@ class ThiTruongNhapKhau:
         ma_viet_nam: str,
         cot_nuoc: str = "ma_iso3_nuoc_nhap",
         cot_trong_mau: str = "nuoc_trong_mau",
-    ) -> dict[str, "ThiTruongNhapKhau"]:
+    ) -> dict[str, ThiTruongNhapKhau]:
         """Tách bảng sau làm sạch thành một đối tượng thị trường cho mỗi nước trong mẫu.
-
-        Tham so:
+        Tham số:
             bang: Bảng sau làm sạch, có cột nước nhập và cột cờ ``nuoc_trong_mau``.
             ma_viet_nam: Giá trị của ``nguon_cung`` ứng với Việt Nam.
             cot_nuoc: Tên cột mã ISO-3 của nước nhập khẩu.
             cot_trong_mau: Tên cột cờ đánh dấu nước thuộc mẫu phân tích.
-
-        Tra ve:
+        Trả về:
             Từ điển ánh xạ mã ISO-3 sang ``ThiTruongNhapKhau`` (chỉ gồm nước có cờ True).
-
-        Ngoai le:
+        Ngoại lệ:
             ThieuCotError: Khi thiếu cột nước nhập hoặc cột cờ.
         """
         thieu = [cot for cot in (cot_nuoc, cot_trong_mau) if cot not in bang.columns]
@@ -115,17 +105,14 @@ class ThiTruongNhapKhau:
             f"tong_nhap={self.tong_nhap:,.0f}, thi_phan_viet_nam={self.thi_phan_viet_nam:.4f})"
         )
 
-    def __getitem__(self, khoang: slice) -> "ThiTruongNhapKhau":
+    def __getitem__(self, khoang: slice) -> ThiTruongNhapKhau:
         """Lọc dữ liệu theo khoảng tháng dạng ``tm["2021-01":"2023-06"]`` (gồm cả hai đầu).
-
-        Tham so:
+        Tham số:
             khoang: Lát cắt có hai đầu là chuỗi ``"YYYY-MM"``; bỏ trống đầu nào thì không
                 chặn đầu đó.
-
-        Tra ve:
+        Trả về:
             Đối tượng ``ThiTruongNhapKhau`` mới chỉ chứa các tháng nằm trong khoảng.
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi ``khoang`` không phải lát cắt (``slice``).
         """
         if not isinstance(khoang, slice):
@@ -180,10 +167,6 @@ class ThiTruongNhapKhau:
         )
 
 
-# ======================================================================
-# KHOI: NhomThiTruong | Phu trach: Phong | Viec: V18
-# Can co (muc 10.2): quan he chua nhieu ThiTruongNhapKhau; __len__; phat sinh CoMauQuaNhoError
-# ======================================================================
 class NhomThiTruong:
     """Một nhóm nước nhập khẩu, tính thị phần Việt Nam của cả nhóm theo từng giai đoạn."""
 
@@ -193,14 +176,12 @@ class NhomThiTruong:
         cac_thi_truong: Iterable[ThiTruongNhapKhau],
         so_nuoc_toi_thieu: int,
     ) -> None:
-        """Tạo nhóm từ các thị trường của V15.
-
-        Tham so:
+        """Tạo nhóm từ các thị trường ThiTruongNhapKhau.
+        Tham số:
             ten: Tên nhóm, ví dụ ``"phu_thuoc_nhieu"``.
             cac_thi_truong: Các đối tượng ``ThiTruongNhapKhau`` thuộc nhóm.
             so_nuoc_toi_thieu: Số nước tối thiểu của nhóm.
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi hai thị trường trong nhóm trùng mã nước.
         """
         self.ten = ten
@@ -235,8 +216,7 @@ class NhomThiTruong:
 
     def kiem_co_mau(self) -> None:
         """Báo lỗi khi nhóm có ít nước hơn số nước tối thiểu.
-
-        Ngoai le:
+        Ngoại lệ:
             CoMauQuaNhoError: Khi số nước nhỏ hơn ``so_nuoc_toi_thieu``.
         """
         if not self.du_mau:
@@ -247,12 +227,10 @@ class NhomThiTruong:
 
     def thi_phan(self, tu: str, den: str) -> float:
         """Thị phần Việt Nam của cả nhóm trong một khoảng tháng (0 đến 1).
-
-        Tham so:
+        Tham số:
             tu: Tháng đầu, dạng ``"YYYY-MM"``.
             den: Tháng cuối, dạng ``"YYYY-MM"``.
-
-        Tra ve:
+        Trả về:
             Thị phần cộng gộp; ``NaN`` khi nhóm rỗng hoặc không có nhập khẩu trong khoảng.
         """
         if not self._thi_truong:
@@ -267,16 +245,13 @@ class NhomThiTruong:
         self, giai_doan: Mapping[str, Sequence[str]], moc: str = "truoc"
     ) -> dict[str, object]:
         """Một dòng của bảng theo nhóm: thị phần mỗi giai đoạn và chênh lệch so với giai đoạn mốc.
-
-        Tham so:
+        Tham số:
             giai_doan: Tên giai đoạn sang cặp ``(thang_dau, thang_cuoi)``, như mục giai_doan.
             moc: Giai đoạn dùng làm mốc so sánh (mặc định ``"truoc"``).
-
-        Tra ve:
+        Trả về:
             Từ điển gồm ``nhom``, ``so_nuoc``, ``co_mau_nho``, ``thi_phan_<giai đoạn>`` (%) và
             ``<giai đoạn>_tru_<moc>_diem`` (điểm phần trăm) cho mọi giai đoạn khác mốc.
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi ``giai_doan`` không có giai đoạn mốc.
         """
         if moc not in giai_doan:
@@ -564,57 +539,11 @@ class CuongDoNhapKhau:
             nhap_tiem_nang_trieu_usd=("nhap_tiem_nang", "sum"),
         )
 
-    def do_nhay(
-        self,
-        cac_phan_vi: list[float],
-        cac_thi_phan_thap: list[float],
-        cac_muc_nhap: list[float],
-    ) -> pd.DataFrame:
-        """Đếm mỗi nước là thị trường tiềm năng ở bao nhiêu tổ hợp tham số.
-        Tham số:
-            cac_phan_vi: các giá trị thử của phan_vi_cuong_do_cao.
-            cac_thi_phan_thap: các giá trị thử của thi_phan_thap_phan_tram.
-            cac_muc_nhap: các giá trị thử của nhap_khau_toi_thieu_trieu_usd.
-        Trả về:
-            Bảng ma_iso3_nuoc_nhap, so_lan, ty_le (so_lan chia số tổ hợp), so_lan giảm dần.
-        Ngoại lệ:
-            CauHinhError: khi một danh sách không có giá trị nào.
-        """
-        so_to_hop = len(cac_phan_vi) * len(cac_thi_phan_thap) * len(cac_muc_nhap)
-        if so_to_hop == 0:
-            raise CauHinhError("do_nhay: mỗi danh sách tham số cần ít nhất một giá trị")
-        so_lan: dict[str, int] = {}
-        for phan_vi in cac_phan_vi:
-            for thi_phan in cac_thi_phan_thap:
-                for muc_nhap in cac_muc_nhap:
-                    tham_so = dict(self.tham_so)
-                    tham_so["phan_vi_cuong_do_cao"] = phan_vi
-                    tham_so["thi_phan_thap_phan_tram"] = thi_phan
-                    tham_so["nhap_khau_toi_thieu_trieu_usd"] = muc_nhap
-                    thu = CuongDoNhapKhau(
-                        self._bang, tham_so, self.ma_viet_nam, self.nuoc_loai, self.giai_doan
-                    )
-                    for ma in thu.thi_truong_tiem_nang["ma_iso3_nuoc_nhap"]:
-                        so_lan[ma] = so_lan.get(ma, 0) + 1
-        ket_qua = pd.DataFrame(
-            {"ma_iso3_nuoc_nhap": list(so_lan), "so_lan": list(so_lan.values())}
-        )
-        ket_qua["ty_le"] = ket_qua["so_lan"] / so_to_hop
-        ket_qua = ket_qua.sort_values(["so_lan", "ma_iso3_nuoc_nhap"], ascending=[False, True])
-        return ket_qua.reset_index(drop=True)
 
-
-# ======================================================================
-# KHOI: PhanTichThiPhanGao | Phu trach: <ten> | Viec: <Vxx>
-# Can co (muc 10.2): @staticmethod phan_ra vector hoa bang NumPy
-# ======================================================================
 class PhanTichThiPhanGao:
-    """Tổng hợp, phân rã và trả lời câu hỏi (khối của Huyền, V15).
+    """Tổng hợp, phân rã và trả lời câu hỏi; gồm cả ``tong_hop`` và ``tra_loi_cau_hoi``."""
 
-    Phong bổ sung ``tong_hop`` và ``tra_loi_cau_hoi`` vào chính lớp này.
-    """
-
-    # ----- Huyền (V15): thị phần chung và phân rã mức tăng -----
+    # Thị phần chung và phân rã mức tăng
 
     @staticmethod
     def thi_phan_chung(
@@ -624,17 +553,14 @@ class PhanTichThiPhanGao:
         bo: Sequence[str] = (),
     ) -> float:
         """Tính thị phần chung của Việt Nam trong một giai đoạn, cộng gộp theo giá trị.
-
-        Tham so:
+        Tham số:
             thi_truong: Từ điển ánh xạ mã ISO-3 sang ``ThiTruongNhapKhau``.
             tu: Tháng bắt đầu giai đoạn, dạng ``"YYYY-MM"``.
             den: Tháng kết thúc giai đoạn, dạng ``"YYYY-MM"``.
             bo: Danh sách mã ISO-3 cần loại trừ (ví dụ bỏ Philippines).
-
-        Tra ve:
+        Trả về:
             Thị phần chung từ 0 đến 1 của các nước còn lại.
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi tổng nhập khẩu của các nước còn lại không dương.
         """
         con_lai = [tm[tu:den] for ma, tm in thi_truong.items() if ma not in bo]
@@ -651,22 +577,18 @@ class PhanTichThiPhanGao:
         bo: Sequence[str] = (),
     ) -> dict[str, float]:
         """Tính phần mức tăng còn giữ lại sau nới lỏng: ``(sau - truoc) / (trong - truoc)``.
-
         Tỷ lệ chỉ có nghĩa khi mức tăng đạt ít nhất ``muc_tang_toi_thieu`` điểm phần trăm;
         ngược lại ``ti_le`` là ``NaN``.
-
-        Tham so:
+        Tham số:
             thi_truong: Từ điển ánh xạ mã ISO-3 sang ``ThiTruongNhapKhau``.
             giai_doan: Từ điển có đủ ba khóa ``truoc``, ``trong``, ``sau``; mỗi giá trị là
                 cặp ``(thang_dau, thang_cuoi)`` dạng ``"YYYY-MM"``.
             muc_tang_toi_thieu: Ngưỡng mức tăng tối thiểu (điểm phần trăm) để tính tỷ lệ.
             bo: Danh sách mã ISO-3 cần loại trừ.
-
-        Tra ve:
+        Trả về:
             Từ điển gồm ``thi_phan_truoc``, ``thi_phan_trong``, ``thi_phan_sau`` (%),
             ``muc_tang_diem``, ``con_lai_diem`` (điểm %) và ``ti_le`` (có thể ``NaN``).
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi thiếu khóa giai đoạn hoặc giai đoạn không có nhập khẩu.
         """
         thieu = [ten for ten in ("truoc", "trong", "sau") if ten not in giai_doan]
@@ -693,8 +615,7 @@ class PhanTichThiPhanGao:
     @staticmethod
     def _mang_so(*cac_mang: Sequence[float]) -> list[np.ndarray]:
         """Chuẩn hóa các dãy số thành mảng NumPy 1 chiều cùng độ dài, kiểu thực.
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi có mảng không phải 1 chiều hoặc khác độ dài.
         """
         mang = [np.asarray(m, dtype=float) for m in cac_mang]
@@ -718,21 +639,17 @@ class PhanTichThiPhanGao:
         tong_sau: Sequence[float],
     ) -> dict[str, float]:
         """Phân rã mức thay đổi thị phần chung thành ba thành phần (điểm phần trăm).
-
         Công thức: ``dS = sum(w0 * ds) + sum(dw * s0) + sum(dw * ds)``, tương ứng hiệu ứng
         trong từng nước, hiệu ứng cơ cấu và hiệu ứng tương tác.
-
-        Tham so:
+        Tham số:
             vn_truoc: Giá trị nhập từ Việt Nam của từng nước ở giai đoạn trước.
             tong_truoc: Tổng giá trị nhập của từng nước ở giai đoạn trước.
             vn_sau: Giá trị nhập từ Việt Nam của từng nước ở giai đoạn sau.
             tong_sau: Tổng giá trị nhập của từng nước ở giai đoạn sau.
-
-        Tra ve:
+        Trả về:
             Từ điển gồm ``thi_phan_truoc``, ``thi_phan_sau`` (%), ``trong_tung_nuoc``,
             ``co_cau``, ``tuong_tac`` và ``tong`` (điểm %).
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi bốn mảng không cùng độ dài, không phải 1 chiều,
                 hoặc tổng nhập khẩu của một giai đoạn không dương.
         """
@@ -777,18 +694,15 @@ class PhanTichThiPhanGao:
         sau: tuple[str, str],
     ) -> tuple[pd.DataFrame, pd.DataFrame]:
         """Phân rã mức thay đổi thị phần giữa hai giai đoạn và đóng góp của từng nước.
-
-        Tham so:
+        Tham số:
             thi_truong: Từ điển ánh xạ mã ISO-3 sang ``ThiTruongNhapKhau``.
             truoc: Cặp ``(thang_dau, thang_cuoi)`` của giai đoạn trước, dạng ``"YYYY-MM"``.
             sau: Cặp ``(thang_dau, thang_cuoi)`` của giai đoạn sau, dạng ``"YYYY-MM"``.
-
-        Tra ve:
+        Trả về:
             Cặp ``(bang_phan_ra, dong_gop)``: bảng 1 dòng chứa kết quả phân rã và bảng đóng góp
             từng nước (``vn_truoc``, ``vn_sau``, ``thay_doi`` theo triệu USD/tháng,
             ``ti_le_muc_tang``), sắp giảm dần theo ``thay_doi``.
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi ``thi_truong`` rỗng hoặc tổng nhập không dương.
         """
         if not thi_truong:
@@ -818,16 +732,13 @@ class PhanTichThiPhanGao:
         cac_cap: Sequence[tuple[str, str]],
     ) -> pd.DataFrame:
         """Lập bảng phân rã cho nhiều cặp giai đoạn (đầu ra ``b3_phan_ra_muc_tang``).
-
-        Tham so:
+        Tham số:
             thi_truong: Từ điển ánh xạ mã ISO-3 sang ``ThiTruongNhapKhau``.
             giai_doan: Từ điển tên giai đoạn sang cặp ``(thang_dau, thang_cuoi)``.
             cac_cap: Danh sách các cặp ``(ten_truoc, ten_sau)``, ví dụ ``[("truoc", "trong")]``.
-
-        Tra ve:
+        Trả về:
             Bảng mỗi dòng ứng với một cặp giai đoạn, đặt hai cột ``tu`` và ``sang`` lên đầu.
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi ``cac_cap`` rỗng hoặc tên giai đoạn không có trong cấu hình.
         """
         if not cac_cap:
@@ -848,7 +759,7 @@ class PhanTichThiPhanGao:
         bang = pd.concat(cac_dong, ignore_index=True)
         return bang[["tu", "sang"] + [cot for cot in bang.columns if cot not in ("tu", "sang")]]
 
-    # ----- Phong (V18): nhóm nước, mức phụ thuộc, tong_hop và tra_loi_cau_hoi -----
+    # Nhóm nước, mức phụ thuộc, tổng hợp và trả lời câu hỏi
 
     COT_BAT_BUOC = ("period", "ma_iso3_nuoc_nhap", "nguon_cung", "primaryValue", "nuoc_trong_mau")
     COT_CAN_GIA_TRI = ("period", "ma_iso3_nuoc_nhap", "primaryValue")
@@ -860,14 +771,13 @@ class PhanTichThiPhanGao:
 
     def __init__(self, bang: pd.DataFrame, cau_hinh: CauHinh | Mapping[str, object]) -> None:
         """Dựng bộ phân tích từ bảng sạch; không sửa bảng truyền vào.
-
-        Tham so:
-            bang: Bảng do lam_sach trả về (mọi nước, có cột ``nuoc_trong_mau`` của V14).
+        Tham số:
+            bang: Bảng do lam_sach trả về (mọi nước, có cột ``nuoc_trong_mau`` do
+                BuocLapLuoiThang gắn).
             cau_hinh: Đối tượng ``CauHinh`` hoặc từ điển cùng cấu trúc; dùng các mục
                 ``du_lieu``, ``nguong``, ``giai_doan``, ``phan_tich`` (và ``cuong_do`` khi
                 trả lời câu hỏi).
-
-        Ngoai le:
+        Ngoại lệ:
             BangRongError: Khi bảng rỗng.
             ThieuCotError: Khi thiếu cột trong ``COT_BAT_BUOC``.
             CotToanThieuError: Khi một cột trong ``COT_CAN_GIA_TRI`` không có giá trị nào.
@@ -911,15 +821,12 @@ class PhanTichThiPhanGao:
     @classmethod
     def tu_tep(cls, bang: pd.DataFrame, tep: str | Path = DUONG_DAN_CAU_HINH) -> PhanTichThiPhanGao:
         """Dựng bộ phân tích với cấu hình đọc từ tệp (mặc định cau_hinh.yaml ở gốc kho).
-
-        Tham so:
+        Tham số:
             bang: Bảng do lam_sach trả về.
             tep: Đường dẫn tệp cấu hình.
-
-        Tra ve:
+        Trả về:
             Đối tượng ``PhanTichThiPhanGao``.
-
-        Ngoai le:
+        Ngoại lệ:
             CauHinhError: Khi không đọc được tệp hoặc thiếu khóa.
         """
         return cls(bang, CauHinh.tu_tep(tep))
@@ -935,14 +842,11 @@ class PhanTichThiPhanGao:
     @staticmethod
     def doi_ve_thang(cot: pd.Series) -> pd.Series:
         """Đổi cột period (ngày, hoặc chuỗi ngày đọc từ CSV) về tháng ``pd.Period``.
-
-        Tham so:
+        Tham số:
             cot: Cột period của bảng sạch.
-
-        Tra ve:
+        Trả về:
             Series tháng, cùng chỉ số.
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi cột là số (202301) hoặc có chuỗi không đọc được thành ngày.
         """
         if pd.api.types.is_numeric_dtype(cot):
@@ -961,16 +865,13 @@ class PhanTichThiPhanGao:
     @property
     def phu_thuoc_theo_nuoc(self) -> pd.DataFrame:
         """Mức phụ thuộc gạo trắng Ấn Độ của từng nước trong mẫu, giai đoạn trước.
-
         Mức phụ thuộc = giá trị nhập HS 100630 từ Ấn Độ có đơn giá không quá
         ``nguong_basmati_usd_tan`` chia tổng nhập HS 1006.
-
-        Tra ve:
+        Trả về:
             Bản sao bảng theo nước: ``ma_iso3_nuoc_nhap``, ``nhom_thu_nhap_gop``,
             ``tong_nhap_truoc_usd``, ``gao_trang_an_do_usd``, ``an_do_khong_ro_gia_usd``,
             ``muc_phu_thuoc`` (0 đến 1), ``nhom_phu_thuoc``; sắp theo mức phụ thuộc giảm dần.
-
-        Ngoai le:
+        Ngoại lệ:
             ThieuCotError: Khi bảng thiếu cột trong ``COT_PHU_THUOC``.
         """
         if self._phu_thuoc is None:
@@ -1027,12 +928,10 @@ class PhanTichThiPhanGao:
 
     def nhom(self, ten: str, ma_nuoc: Iterable[str]) -> NhomThiTruong:
         """Dựng một nhóm từ danh sách mã nước; nước không có trong mẫu bị bỏ qua.
-
-        Tham so:
+        Tham số:
             ten: Tên nhóm.
             ma_nuoc: Mã ISO-3 các nước của nhóm.
-
-        Tra ve:
+        Trả về:
             Đối tượng ``NhomThiTruong``.
         """
         cac_ma = sorted(set(ma_nuoc) & set(self.thi_truong))
@@ -1040,8 +939,7 @@ class PhanTichThiPhanGao:
 
     def cac_nhom(self) -> list[tuple[str, NhomThiTruong]]:
         """Các nhóm của vế 1b, theo thứ tự trình bày trong báo cáo.
-
-        Tra ve:
+        Trả về:
             Danh sách cặp (loại nhóm, nhóm): ``chung`` (tất cả), ``phu_thuoc`` (nhiều, ít, và
             hai nhóm này khi bỏ ba thị trường truyền thống), ``thu_nhap`` (mỗi nhóm gộp) và
             ``o`` (thu nhập nhân phụ thuộc, tối đa 6 ô).
@@ -1073,10 +971,8 @@ class PhanTichThiPhanGao:
 
     def bang_theo_nhom(self) -> pd.DataFrame:
         """Bảng vế 1b: thị phần Việt Nam theo từng nhóm và từng giai đoạn.
-
         Nhóm dưới số nước tối thiểu được gắn cờ ``co_mau_nho``.
-
-        Tra ve:
+        Trả về:
             Mỗi nhóm một dòng: ``loai``, ``nhom``, ``so_nuoc``, ``co_mau_nho``,
             ``thi_phan_<giai đoạn>`` (%) và ``<giai đoạn>_tru_truoc_diem``.
         """
@@ -1096,8 +992,7 @@ class PhanTichThiPhanGao:
 
     def thi_phan_cac_cach(self) -> dict[str, dict[str, float | None]]:
         """Thị phần chung (%) mỗi giai đoạn: tất cả và từng cách bỏ nước trong cấu hình.
-
-        Tra ve:
+        Trả về:
             ``{"thi_phan_chung": {giai đoạn: %}, "thi_phan_<cách bỏ>": {...}}``; ô không có nhập
             khẩu là ``None``.
         """
@@ -1118,16 +1013,13 @@ class PhanTichThiPhanGao:
 
     def tong_hop(self, theo: Sequence[str]) -> pd.DataFrame:
         """Tổng hợp nhập khẩu của các nước trong mẫu theo các cột chỉ định.
-
-        Tham so:
+        Tham số:
             theo: Danh sách tên cột dùng để nhóm; nhận thêm ``nhom_thu_nhap_gop`` và
                 ``nhom_phu_thuoc``.
-
-        Tra ve:
+        Trả về:
             Mỗi nhóm một dòng: các cột ``theo``, ``so_nuoc``, ``so_dong``,
             ``tong_nhap_trieu_usd``, ``nhap_tu_viet_nam_trieu_usd``, ``thi_phan_viet_nam`` (%).
-
-        Ngoai le:
+        Ngoại lệ:
             DuLieuKhongHopLeError: Khi ``theo`` rỗng.
             ThieuCotError: Khi có cột trong ``theo`` không tồn tại (thông báo nêu tên cột).
         """
@@ -1159,11 +1051,9 @@ class PhanTichThiPhanGao:
 
     def tra_loi_cau_hoi(self) -> dict[str, object]:
         """Các con số trả lời bốn vế của câu hỏi, dùng cho khóa ``ket_qua`` của tom_tat.json.
-
-        Tra ve:
+        Trả về:
             Từ điển chỉ chứa kiểu ghi được ra JSON (số, chuỗi, ``None``, danh sách, từ điển).
-
-        Ngoai le:
+        Ngoại lệ:
             CauHinhError, DuLieuKhongHopLeError: Khi cấu hình hoặc bảng không đủ cho một vế.
         """
         ket_qua: dict[str, object] = {"so_nuoc_trong_mau": len(self)}
@@ -1215,11 +1105,9 @@ class PhanTichThiPhanGao:
     @staticmethod
     def sach_json(gia_tri: object) -> object:
         """Đổi đệ quy về kiểu ghi được ra JSON: số NumPy thành số Python, NaN thành ``None``.
-
-        Tham so:
+        Tham số:
             gia_tri: Số, chuỗi, danh sách, từ điển hoặc giá trị NumPy/pandas.
-
-        Tra ve:
+        Trả về:
             Giá trị cùng nội dung, chỉ gồm kiểu chuẩn của Python.
         """
         if isinstance(gia_tri, Mapping):
@@ -1237,22 +1125,16 @@ class PhanTichThiPhanGao:
         return gia_tri
 
 
-# ======================================================================
-# KHOI: ham cong khai (muc 5.2) - vo mong: tao doi tuong lop roi goi phuong thuc
-# ======================================================================
-
-
 def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
     """Tổng hợp nhập khẩu của các nước trong mẫu theo các cột được chỉ định.
-
-    Tham so:
+    Tham số:
         df: bảng dữ liệu đã làm sạch (kết quả lam_sach).
         theo: danh sách tên cột dùng để nhóm; ngoài cột của bảng còn nhận nhom_thu_nhap_gop
             và nhom_phu_thuoc.
-    Tra ve:
+    Trả về:
         Bảng mới, mỗi dòng là một nhóm, kèm số nước, số dòng, tổng nhập, nhập từ Việt Nam
         (triệu USD) và thị phần Việt Nam (%).
-    Ngoai le:
+    Ngoại lệ:
         ThieuCotError: khi cột trong theo không tồn tại (nêu tên cột) hoặc bảng thiếu cột cần.
         BangRongError: khi bảng rỗng.
         CauHinhError: khi cau_hinh.yaml thiếu khóa cần dùng.
@@ -1262,12 +1144,11 @@ def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
 
 def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
     """Tính các con số trả lời câu hỏi nghiên cứu.
-
-    Tham so:
+    Tham số:
         df: bảng dữ liệu đã làm sạch (kết quả lam_sach).
-    Tra ve:
+    Trả về:
         Từ điển dùng cho khóa "ket_qua" trong tom_tat.json, chỉ gồm kiểu ghi được ra JSON.
-    Ngoai le:
+    Ngoại lệ:
         DuLieuKhongHopLeError: khi bảng rỗng, thiếu cột hoặc không có nước nào trong mẫu.
         CauHinhError: khi cau_hinh.yaml thiếu khóa cần dùng.
     """

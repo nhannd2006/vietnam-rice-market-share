@@ -296,7 +296,6 @@ class NguonDanSo(NguonWorldBank):
 
     def __init__(self, thu_muc: Path, world_bank: dict) -> None:
         """Tạo nguồn dân số.
-
         Tham số:
             thu_muc: thư mục data/raw/world_bank.
             world_bank: mục nguon.world_bank của cấu hình.
@@ -532,15 +531,15 @@ class BoNguonDuLieu:
             ),
             "",
             (
-                "Dữ liệu UN Comtrade chỉ dùng nội bộ cho đồ án (Source: UN Comtrade); dữ liệu World "
-                "Bank theo giấy phép CC BY 4.0. Khóa API của Comtrade gửi ở tiêu đề HTTP "
+                "Dữ liệu UN Comtrade chỉ dùng nội bộ cho đồ án (Source: UN Comtrade); dữ liệu "
+                "World Bank theo giấy phép CC BY 4.0. Khóa API của Comtrade gửi ở tiêu đề HTTP "
                 "Ocp-Apim-Subscription-Key, không nằm trong địa chỉ và không được ghi vào tệp nào."
             ),
             "",
             (
-                "Dòng chia nhỏ là cùng một giao dịch chia theo thủ tục hải quan, phương thức vận tải "
-                "hoặc nước gửi hàng; các dòng này cộng lại bằng dòng gộp. Thư mục Comtrade nào có "
-                "chi_dong_gop thì chỉ lấy dòng gộp, còn lại lấy đủ dòng (xem cau_hinh.yaml)."
+                "Dòng chia nhỏ là cùng một giao dịch chia theo thủ tục hải quan, phương thức vận "
+                "tải hoặc nước gửi hàng; các dòng này cộng lại bằng dòng gộp. Thư mục Comtrade "
+                "nào có chi_dong_gop thì chỉ lấy dòng gộp, còn lại lấy đủ dòng (xem cau_hinh.yaml)."
             ),
             "",
             "Đường dẫn tệp tính từ thư mục data/.",

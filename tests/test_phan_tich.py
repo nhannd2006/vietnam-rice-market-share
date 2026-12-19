@@ -1,4 +1,4 @@
-"""Kiểm thử phần phân tích của Huyền (``ThiTruongNhapKhau`` và ``PhanTichThiPhanGao``).
+"""Kiểm thử phần phân tích (``ThiTruongNhapKhau`` và ``PhanTichThiPhanGao``).
 
 Dữ liệu dựng ngay trong tệp (vài dòng, đáp số tính tay), không cần thư mục data/.
 """
@@ -15,13 +15,17 @@ from thi_phan_gao.cau_hinh import CauHinh
 from thi_phan_gao.lop_co_so import (
     BangRongError,
     CauHinhError,
+    CoMauQuaNhoError,
     CotToanThieuError,
     DuLieuKhongHopLeError,
     ThieuCotError,
 )
-from thi_phan_gao.lop_co_so import CoMauQuaNhoError
-from thi_phan_gao.phan_tich import CuongDoNhapKhau, PhanTichThiPhanGao, ThiTruongNhapKhau
-from thi_phan_gao.phan_tich import NhomThiTruong
+from thi_phan_gao.phan_tich import (
+    CuongDoNhapKhau,
+    NhomThiTruong,
+    PhanTichThiPhanGao,
+    ThiTruongNhapKhau,
+)
 
 
 def dong_nhap(
@@ -367,33 +371,6 @@ def test_cuong_do_nhap_khau_theo_nhom_thu_nhap_giu_nuoc_thieu_nhom():
     assert nhom["so_nuoc_xet"].sum() == 3
 
 
-def test_cuong_do_nhap_khau_do_nhay_dem_so_lan_duoc_chon():
-    cuong_do = tao_cuong_do()
-
-    ket_qua = cuong_do.do_nhay([0.5], [5.0, 30.0], [1])
-
-    assert ket_qua["ma_iso3_nuoc_nhap"].tolist() == ["AAA", "CCC"]
-    assert ket_qua["so_lan"].tolist() == [2, 1]
-    assert ket_qua["ty_le"].tolist() == [1.0, 0.5]
-    assert cuong_do.tham_so["thi_phan_thap_phan_tram"] == 5.0  # đối tượng gốc không bị đổi
-
-
-def test_cuong_do_nhap_khau_do_nhay_doi_phan_vi_va_muc_nhap():
-    cuong_do = tao_cuong_do()
-
-    # Phân vị 1.0 đặt ngưỡng bằng nước cao nhất; mức 7 triệu USD loại CCC và BBB
-    theo_phan_vi = cuong_do.do_nhay([0.5, 1.0], [30.0], [1])
-    theo_muc_nhap = cuong_do.do_nhay([0.5], [30.0], [1, 7])
-
-    assert theo_phan_vi["so_lan"].tolist() == [2, 1]
-    assert theo_muc_nhap["so_lan"].tolist() == [2, 1]
-
-
-def test_cuong_do_nhap_khau_do_nhay_danh_sach_rong():
-    with pytest.raises(CauHinhError, match="ít nhất một giá trị"):
-        tao_cuong_do().do_nhay([], [5.0], [1])
-
-
 def test_cuong_do_nhap_khau_khong_nuoc_nao_du_dieu_kien():
     cuong_do = tao_cuong_do(so_thang_toi_thieu_trong_nam=99)
 
@@ -401,7 +378,6 @@ def test_cuong_do_nhap_khau_khong_nuoc_nao_du_dieu_kien():
     assert np.isnan(cuong_do.nguong)
     assert len(cuong_do.thi_truong_tiem_nang) == 0
     assert len(cuong_do.theo_nhom_thu_nhap()) == 0
-    assert len(cuong_do.do_nhay([0.5], [5.0], [1000])) == 0
 
 
 def test_cuong_do_nhap_khau_phan_khuc_gia_theo_ranh_gioi():
@@ -474,18 +450,18 @@ def test_cuong_do_nhap_khau_tu_cau_hinh_doc_dung_muc():
     assert len(cuong_do) == 0  # bảng mẫu chỉ có ba tháng, cấu hình đòi 11 tháng
 
 
-# ---------------------------------------------------------------- Phong (V18)
+# ---------------------------------------------------------------- PhanTichThiPhanGao
 # Bảng mẫu 4 nước: AAA phụ thuộc 0,6; BBB, CCC, DDD phụ thuộc 0
 # Thị phần chung: trước 21,25%; trong 31,25%; sau 28,75%
 
-THU_NHAP_V18 = {
+THU_NHAP_MAU = {
     "AAA": "High income",
     "BBB": "High income",
     "CCC": "Upper middle income",
     "DDD": "Lower middle income",
     "USA": "High income",
 }
-GIAI_DOAN_V18 = {
+GIAI_DOAN_MAU = {
     "truoc": ["2023-01", "2023-02"],
     "trong": ["2023-08", "2023-08"],
     "sau": ["2024-11", "2024-11"],
@@ -493,14 +469,14 @@ GIAI_DOAN_V18 = {
 }
 
 
-def dong_v18(nuoc, nguon, thang, gia_tri, gt_100630=np.nan, kl_100630=np.nan, trong_mau=True):
+def dong_mau(nuoc, nguon, thang, gia_tri, gt_100630=np.nan, kl_100630=np.nan, trong_mau=True):
     """Một dòng bảng sạch đủ cột cho PhanTichThiPhanGao và CuongDoNhapKhau."""
     return {
         "period": pd.Timestamp(f"{thang}-01"),
         "giai_doan": {"2023-01": "truoc", "2023-08": "trong", "2024-11": "sau"}[thang],
         "ma_iso3_nuoc_nhap": nuoc,
         "ten_nuoc_nhap": f"Nước {nuoc}",
-        "nhom_thu_nhap": THU_NHAP_V18[nuoc],
+        "nhom_thu_nhap": THU_NHAP_MAU[nuoc],
         "dan_so": 1e6,
         "nguon_cung": nguon,
         "primaryValue": gia_tri,
@@ -513,43 +489,43 @@ def dong_v18(nuoc, nguon, thang, gia_tri, gt_100630=np.nan, kl_100630=np.nan, tr
     }
 
 
-def tao_bang_v18() -> pd.DataFrame:
+def tao_bang_mau() -> pd.DataFrame:
     """Bảng mẫu bốn nước qua ba giai đoạn."""
     dong = [
         # Trước (2023-01)
-        dong_v18("AAA", "VNM", "2023-01", 20.0),
-        dong_v18("AAA", "IND", "2023-01", 80.0, gt_100630=60.0, kl_100630=100.0),
-        dong_v18("BBB", "VNM", "2023-01", 10.0),
-        dong_v18("BBB", "IND", "2023-01", 90.0, gt_100630=90.0, kl_100630=90.0),
-        dong_v18("CCC", "VNM", "2023-01", 50.0),
-        dong_v18("CCC", "THA", "2023-01", 50.0),
-        dong_v18("DDD", "VNM", "2023-01", 5.0),
-        dong_v18("DDD", "IND", "2023-01", 95.0, gt_100630=20.0),
+        dong_mau("AAA", "VNM", "2023-01", 20.0),
+        dong_mau("AAA", "IND", "2023-01", 80.0, gt_100630=60.0, kl_100630=100.0),
+        dong_mau("BBB", "VNM", "2023-01", 10.0),
+        dong_mau("BBB", "IND", "2023-01", 90.0, gt_100630=90.0, kl_100630=90.0),
+        dong_mau("CCC", "VNM", "2023-01", 50.0),
+        dong_mau("CCC", "THA", "2023-01", 50.0),
+        dong_mau("DDD", "VNM", "2023-01", 5.0),
+        dong_mau("DDD", "IND", "2023-01", 95.0, gt_100630=20.0),
         # Trong (2023-08)
-        dong_v18("AAA", "VNM", "2023-08", 60.0),
-        dong_v18("AAA", "THA", "2023-08", 40.0),
-        dong_v18("BBB", "VNM", "2023-08", 10.0),
-        dong_v18("BBB", "IND", "2023-08", 90.0),
-        dong_v18("CCC", "VNM", "2023-08", 50.0),
-        dong_v18("CCC", "THA", "2023-08", 50.0),
-        dong_v18("DDD", "VNM", "2023-08", 5.0),
-        dong_v18("DDD", "THA", "2023-08", 95.0),
+        dong_mau("AAA", "VNM", "2023-08", 60.0),
+        dong_mau("AAA", "THA", "2023-08", 40.0),
+        dong_mau("BBB", "VNM", "2023-08", 10.0),
+        dong_mau("BBB", "IND", "2023-08", 90.0),
+        dong_mau("CCC", "VNM", "2023-08", 50.0),
+        dong_mau("CCC", "THA", "2023-08", 50.0),
+        dong_mau("DDD", "VNM", "2023-08", 5.0),
+        dong_mau("DDD", "THA", "2023-08", 95.0),
         # Sau (2024-11)
-        dong_v18("AAA", "VNM", "2024-11", 40.0),
-        dong_v18("AAA", "THA", "2024-11", 60.0),
-        dong_v18("BBB", "VNM", "2024-11", 20.0),
-        dong_v18("BBB", "IND", "2024-11", 80.0),
-        dong_v18("CCC", "VNM", "2024-11", 50.0),
-        dong_v18("CCC", "THA", "2024-11", 50.0),
-        dong_v18("DDD", "VNM", "2024-11", 5.0),
-        dong_v18("DDD", "THA", "2024-11", 95.0),
+        dong_mau("AAA", "VNM", "2024-11", 40.0),
+        dong_mau("AAA", "THA", "2024-11", 60.0),
+        dong_mau("BBB", "VNM", "2024-11", 20.0),
+        dong_mau("BBB", "IND", "2024-11", 80.0),
+        dong_mau("CCC", "VNM", "2024-11", 50.0),
+        dong_mau("CCC", "THA", "2024-11", 50.0),
+        dong_mau("DDD", "VNM", "2024-11", 5.0),
+        dong_mau("DDD", "THA", "2024-11", 95.0),
         # Ngoài mẫu
-        dong_v18("USA", "VNM", "2023-01", 999.0, trong_mau=False),
+        dong_mau("USA", "VNM", "2023-01", 999.0, trong_mau=False),
     ]
     return pd.DataFrame(dong)
 
 
-def tao_cau_hinh_v18(**nguong_thay) -> dict:
+def tao_cau_hinh_mau(**nguong_thay) -> dict:
     """Cấu hình nhỏ dạng từ điển; truyền tên ngưỡng để đổi một giá trị."""
     nguong = {
         "nguong_basmati_usd_tan": 800,
@@ -565,7 +541,7 @@ def tao_cau_hinh_v18(**nguong_thay) -> dict:
             "thi_truong_truyen_thong": ["AAA"],
         },
         "nguong": nguong,
-        "giai_doan": GIAI_DOAN_V18,
+        "giai_doan": GIAI_DOAN_MAU,
         "phan_tich": {
             "giai_doan_phan_tich": ["truoc", "trong", "sau", "sau_rut_gon"],
             "nhom_thu_nhap_gop": {
@@ -586,12 +562,12 @@ def tao_cau_hinh_v18(**nguong_thay) -> dict:
 
 
 @pytest.fixture
-def phan_tich_v18() -> PhanTichThiPhanGao:
-    return PhanTichThiPhanGao(tao_bang_v18(), tao_cau_hinh_v18())
+def phan_tich_mau() -> PhanTichThiPhanGao:
+    return PhanTichThiPhanGao(tao_bang_mau(), tao_cau_hinh_mau())
 
 
-def test_nhom_thi_truong_thi_phan_cong_gop_va_len(phan_tich_v18):
-    nhom = phan_tich_v18.nhom("ba_nuoc", ["BBB", "CCC", "DDD", "USA"])
+def test_nhom_thi_truong_thi_phan_cong_gop_va_len(phan_tich_mau):
+    nhom = phan_tich_mau.nhom("ba_nuoc", ["BBB", "CCC", "DDD", "USA"])
 
     assert len(nhom) == 3
     assert "BBB" in nhom and "USA" not in nhom
@@ -600,32 +576,32 @@ def test_nhom_thi_truong_thi_phan_cong_gop_va_len(phan_tich_v18):
     assert "3 nước" in repr(nhom)
 
 
-def test_nhom_thi_truong_duoi_so_nuoc_toi_thieu_bao_loi(phan_tich_v18):
-    nhom = phan_tich_v18.nhom("mot_nuoc", ["AAA"])
+def test_nhom_thi_truong_duoi_so_nuoc_toi_thieu_bao_loi(phan_tich_mau):
+    nhom = phan_tich_mau.nhom("mot_nuoc", ["AAA"])
 
     assert not nhom.du_mau
     with pytest.raises(CoMauQuaNhoError, match="mot_nuoc"):
         nhom.kiem_co_mau()
 
 
-def test_nhom_thi_truong_rong_tra_nan(phan_tich_v18):
-    nhom = phan_tich_v18.nhom("rong", [])
+def test_nhom_thi_truong_rong_tra_nan(phan_tich_mau):
+    nhom = phan_tich_mau.nhom("rong", [])
 
     assert len(nhom) == 0
     assert np.isnan(nhom.thi_phan("2023-01", "2023-02"))
-    dong = nhom.dong_ket_qua(GIAI_DOAN_V18)
+    dong = nhom.dong_ket_qua(GIAI_DOAN_MAU)
     assert dong["so_nuoc"] == 0 and np.isnan(dong["thi_phan_truoc"])
 
 
-def test_nhom_thi_truong_trung_nuoc_bao_loi(phan_tich_v18):
-    aaa = phan_tich_v18.thi_truong["AAA"]
+def test_nhom_thi_truong_trung_nuoc_bao_loi(phan_tich_mau):
+    aaa = phan_tich_mau.thi_truong["AAA"]
 
     with pytest.raises(DuLieuKhongHopLeError, match="AAA"):
         NhomThiTruong("trung", [aaa, aaa], 1)
 
 
-def test_phu_thuoc_theo_nuoc_khop_so_tinh_tay(phan_tich_v18):
-    bang = phan_tich_v18.phu_thuoc_theo_nuoc.set_index("ma_iso3_nuoc_nhap")
+def test_phu_thuoc_theo_nuoc_khop_so_tinh_tay(phan_tich_mau):
+    bang = phan_tich_mau.phu_thuoc_theo_nuoc.set_index("ma_iso3_nuoc_nhap")
 
     assert bang.loc["AAA", "muc_phu_thuoc"] == pytest.approx(0.6)
     assert bang.loc["BBB", "muc_phu_thuoc"] == pytest.approx(0.0)
@@ -641,7 +617,7 @@ def test_phu_thuoc_theo_nuoc_khop_so_tinh_tay(phan_tich_v18):
 
 
 def test_phu_thuoc_theo_nuoc_doi_nguong_basmati():
-    phan_tich = PhanTichThiPhanGao(tao_bang_v18(), tao_cau_hinh_v18(nguong_basmati_usd_tan=1200))
+    phan_tich = PhanTichThiPhanGao(tao_bang_mau(), tao_cau_hinh_mau(nguong_basmati_usd_tan=1200))
 
     bang = phan_tich.phu_thuoc_theo_nuoc.set_index("ma_iso3_nuoc_nhap")
 
@@ -651,15 +627,15 @@ def test_phu_thuoc_theo_nuoc_doi_nguong_basmati():
 
 def test_phu_thuoc_theo_nuoc_thieu_cot_bao_loi():
     phan_tich = PhanTichThiPhanGao(
-        tao_bang_v18().drop(columns="kl_100630_dung"), tao_cau_hinh_v18()
+        tao_bang_mau().drop(columns="kl_100630_dung"), tao_cau_hinh_mau()
     )
 
     with pytest.raises(ThieuCotError, match="kl_100630_dung"):
         _ = phan_tich.phu_thuoc_theo_nuoc
 
 
-def test_bang_theo_nhom_danh_dau_nhom_nho(phan_tich_v18):
-    bang = phan_tich_v18.bang_theo_nhom().set_index("nhom")
+def test_bang_theo_nhom_danh_dau_nhom_nho(phan_tich_mau):
+    bang = phan_tich_mau.bang_theo_nhom().set_index("nhom")
 
     nhieu = bang.loc["phu_thuoc_nhieu"]
     assert nhieu["so_nuoc"] == 1 and nhieu["co_mau_nho"]
@@ -673,8 +649,8 @@ def test_bang_theo_nhom_danh_dau_nhom_nho(phan_tich_v18):
     assert (bang["loai"] == "o").sum() == 6
 
 
-def test_tong_hop_theo_giai_doan_khop_so_tinh_tay(phan_tich_v18):
-    bang = phan_tich_v18.tong_hop(["giai_doan"]).set_index("giai_doan")
+def test_tong_hop_theo_giai_doan_khop_so_tinh_tay(phan_tich_mau):
+    bang = phan_tich_mau.tong_hop(["giai_doan"]).set_index("giai_doan")
 
     assert bang.loc["truoc", "so_nuoc"] == 4
     assert bang.loc["truoc", "thi_phan_viet_nam"] == pytest.approx(21.25)
@@ -682,23 +658,23 @@ def test_tong_hop_theo_giai_doan_khop_so_tinh_tay(phan_tich_v18):
     assert bang.loc["sau", "tong_nhap_trieu_usd"] == pytest.approx(400 / 1e6)
 
 
-def test_tong_hop_theo_cot_suy_ra(phan_tich_v18):
-    bang = phan_tich_v18.tong_hop(["nhom_phu_thuoc", "giai_doan"])
+def test_tong_hop_theo_cot_suy_ra(phan_tich_mau):
+    bang = phan_tich_mau.tong_hop(["nhom_phu_thuoc", "giai_doan"])
     bang = bang.set_index(["nhom_phu_thuoc", "giai_doan"])
 
     assert bang.loc[("phu_thuoc_nhieu", "trong"), "thi_phan_viet_nam"] == pytest.approx(60.0)
     assert bang.loc[("phu_thuoc_it", "truoc"), "so_nuoc"] == 3
 
 
-def test_tong_hop_cot_khong_ton_tai_bao_loi(phan_tich_v18):
+def test_tong_hop_cot_khong_ton_tai_bao_loi(phan_tich_mau):
     with pytest.raises(ThieuCotError, match="cot_khong_co"):
-        phan_tich_v18.tong_hop(["giai_doan", "cot_khong_co"])
+        phan_tich_mau.tong_hop(["giai_doan", "cot_khong_co"])
     with pytest.raises(DuLieuKhongHopLeError):
-        phan_tich_v18.tong_hop([])
+        phan_tich_mau.tong_hop([])
 
 
 def test_tong_hop_ham_cong_khai_doc_cau_hinh():
-    bang = tong_hop(tao_bang_v18(), ["nguon_cung"]).set_index("nguon_cung")
+    bang = tong_hop(tao_bang_mau(), ["nguon_cung"]).set_index("nguon_cung")
 
     assert bang.loc["VNM", "thi_phan_viet_nam"] == pytest.approx(100.0)
     assert bang.loc["THA", "thi_phan_viet_nam"] == pytest.approx(0.0)
@@ -706,11 +682,11 @@ def test_tong_hop_ham_cong_khai_doc_cau_hinh():
 
 def test_tong_hop_ham_cong_khai_bang_rong_bao_loi():
     with pytest.raises(BangRongError):
-        tong_hop(tao_bang_v18().iloc[0:0], ["giai_doan"])
+        tong_hop(tao_bang_mau().iloc[0:0], ["giai_doan"])
 
 
-def test_tra_loi_cau_hoi_du_khoa_va_ghi_duoc_json(phan_tich_v18):
-    ket_qua = phan_tich_v18.tra_loi_cau_hoi()
+def test_tra_loi_cau_hoi_du_khoa_va_ghi_duoc_json(phan_tich_mau):
+    ket_qua = phan_tich_mau.tra_loi_cau_hoi()
 
     can_co = {
         "so_nuoc_trong_mau",
@@ -739,7 +715,7 @@ def test_tra_loi_cau_hoi_du_khoa_va_ghi_duoc_json(phan_tich_v18):
 
 
 def test_tra_loi_cau_hoi_ham_cong_khai_doc_cau_hinh():
-    ket_qua = tra_loi_cau_hoi(tao_bang_v18())
+    ket_qua = tra_loi_cau_hoi(tao_bang_mau())
 
     assert ket_qua["so_nuoc_trong_mau"] == 4
     assert ket_qua["thi_phan_chung"]["sau_cuoi"] is None
@@ -747,25 +723,38 @@ def test_tra_loi_cau_hoi_ham_cong_khai_doc_cau_hinh():
     assert ket_qua["nguong_cuong_do_usd_moi_nguoi"] is None
 
 
+def test_tra_loi_cau_hoi_bang_rong_bao_loi():
+    with pytest.raises(BangRongError):
+        tra_loi_cau_hoi(tao_bang_mau().iloc[0:0])
+
+
+def test_tra_loi_cau_hoi_khong_nuoc_trong_mau_bao_loi():
+    bang = tao_bang_mau()
+    bang["nuoc_trong_mau"] = False
+
+    with pytest.raises(DuLieuKhongHopLeError, match="không có nước nào trong mẫu"):
+        tra_loi_cau_hoi(bang)
+
+
 def test_phan_tich_cau_hinh_thieu_khoa_bao_loi():
-    cau_hinh = tao_cau_hinh_v18()
+    cau_hinh = tao_cau_hinh_mau()
     del cau_hinh["phan_tich"]
 
     with pytest.raises(CauHinhError, match="phan_tich"):
-        PhanTichThiPhanGao(tao_bang_v18(), cau_hinh)
+        PhanTichThiPhanGao(tao_bang_mau(), cau_hinh)
 
 
 def test_phan_tich_period_dang_so_bao_loi():
-    bang = tao_bang_v18()
+    bang = tao_bang_mau()
     bang["period"] = bang["period"].dt.strftime("%Y%m").astype(int)
 
     with pytest.raises(DuLieuKhongHopLeError, match="period"):
-        PhanTichThiPhanGao(bang, tao_cau_hinh_v18())
+        PhanTichThiPhanGao(bang, tao_cau_hinh_mau())
 
 
 def test_phan_tich_khong_sua_bang_dau_vao():
-    bang = tao_bang_v18()
+    bang = tao_bang_mau()
 
-    PhanTichThiPhanGao(bang, tao_cau_hinh_v18()).tra_loi_cau_hoi()
+    PhanTichThiPhanGao(bang, tao_cau_hinh_mau()).tra_loi_cau_hoi()
 
-    pd.testing.assert_frame_equal(bang, tao_bang_v18())
+    pd.testing.assert_frame_equal(bang, tao_bang_mau())

@@ -43,7 +43,6 @@ KHOA_TOM_TAT = (
 
 def tao_bo_doc_tham_so() -> argparse.ArgumentParser:
     """Tạo bộ đọc tham số dòng lệnh.
-
     Trả về:
         Đối tượng ArgumentParser với hai tham số --giai-doan và --cau-hinh.
     """
@@ -64,7 +63,6 @@ def tao_bo_doc_tham_so() -> argparse.ArgumentParser:
 
 def cai_dat_nhat_ky(tep_nhat_ky: Path) -> logging.Logger:
     """Ghi nhật ký vào tệp, mỗi lần chạy ghi đè lần trước.
-
     Tham số:
         tep_nhat_ky: đường dẫn tệp .log.
     Trả về:
@@ -123,7 +121,6 @@ class DieuPhoi:
 
     def __init__(self, cau_hinh: CauHinh, nhat_ky: logging.Logger, goc: Path | None = None) -> None:
         """Tạo bộ điều phối.
-
         Tham số:
             cau_hinh: cấu hình đã đọc và kiểm tra.
             nhat_ky: logger để ghi chi tiết từng giai đoạn.
@@ -137,24 +134,26 @@ class DieuPhoi:
 
     def chay_giai_doan(self, ten: str) -> None:
         """Chạy một giai đoạn.
-
         Tham số:
             ten: một trong các giá trị của GIAI_DOAN.
         """
         self._nhat_ky.info("Bắt đầu giai đoạn %s", ten)
         if ten == "nap":
-            from thi_phan_gao import nap_du_lieu
-            from thi_phan_gao.nap import tai_toan_bo
+            from thi_phan_gao.nap import BoHopNhat, LichChinhSach, tai_toan_bo
 
             # Tải dữ liệu thô còn thiếu vào data/raw và data/external (đã có thì không tải lại)
             tai_toan_bo(self._cau_hinh)
-            # nap_du_lieu không được ghi tệp nên bảng hợp nhất được ghi ở đây.
-            bang = nap_du_lieu(Path(__file__).resolve().parent)
+            # Hợp nhất theo cấu hình của lần chạy (cùng cách làm với nap_du_lieu), để
+            # --cau-hinh có tác dụng ở cả giai đoạn này; nap_du_lieu luôn đọc cau_hinh.yaml gốc.
+            bang = LichChinhSach.tu_cau_hinh(self._cau_hinh).gan_vao(
+                BoHopNhat.tu_cau_hinh(self._cau_hinh).hop_nhat()
+            )
             tep_hop_nhat = self._cau_hinh.duong_dan("hop_nhat")
             bang.to_csv(tep_hop_nhat, index=False)
             self._nhat_ky.info(
-                "Đã ghi bảng hợp nhất vào %s: %d dòng, %d cột",
-                tep_hop_nhat,
+                "Đã ghi bảng hợp nhất vào %s: %d dòng ra, %d cột; giai đoạn nạp không loại dòng "
+                "nào (phép ghép giữ mọi dòng Comtrade, số dòng không khớp ghi ở các dòng trên)",
+                self._tuong_doi(tep_hop_nhat),
                 len(bang),
                 len(bang.columns),
             )
@@ -211,10 +210,12 @@ class DieuPhoi:
                 raise DuLieuKhongHopLeError(f"Không ghi được {tep_ra}: {loi}") from loi
 
             self._nhat_ky.info(
-                "Đã ghi bảng sạch vào %s: %d dòng vào, %d dòng ra, %d cột; thống kê: %s",
-                tep_ra,
+                "Đã ghi bảng sạch vào %s: %d dòng vào, %d dòng ra, giảm %d dòng, %d cột; "
+                "lý do của từng bước ghi ở các dòng 'Làm sạch [...]' phía trên; thống kê: %s",
+                self._tuong_doi(tep_ra),
                 len(truoc),
                 len(sau),
+                len(truoc) - len(sau),
                 len(sau.columns),
                 thong_ke,
             )
@@ -233,6 +234,7 @@ class DieuPhoi:
 
             bang = self._doc_bang_sach()
             phan_tich = PhanTichThiPhanGao(bang, self._cau_hinh)
+            self._ghi_so_dong_mau(ten, bang, phan_tich.thi_truong)
             cuong_do = CuongDoNhapKhau.tu_cau_hinh(bang, self._cau_hinh)
             thu_muc = self._cau_hinh.duong_dan("bang")
             thu_muc.mkdir(parents=True, exist_ok=True)
@@ -256,11 +258,38 @@ class DieuPhoi:
         elif ten == "bieu-do":
             from thi_phan_gao.bieu_do import VeBieuDo
 
-            cac_hinh = VeBieuDo(self._doc_bang_sach(), self._cau_hinh).ve_tat_ca(
-                self._cau_hinh.duong_dan("hinh")
-            )
+            bang = self._doc_bang_sach()
+            ve = VeBieuDo(bang, self._cau_hinh)
+            self._ghi_so_dong_mau(ten, bang, ve.phan_tich.thi_truong)
+            thu_muc_hinh = self._cau_hinh.duong_dan("hinh")
+            cac_hinh = ve.ve_tat_ca(thu_muc_hinh)
+            self._nhat_ky.info("Đã vẽ %d hình vào %s", len(cac_hinh), self._tuong_doi(thu_muc_hinh))
             self._tom_tat["hinh"] = [self._tuong_doi(tep) for tep in cac_hinh]
         self._nhat_ky.info("Kết thúc giai đoạn %s", ten)
+
+    def _ghi_so_dong_mau(self, ten: str, bang: pd.DataFrame, cac_nuoc: dict[str, object]) -> None:
+        """Ghi vào nhật ký số dòng vào, số dòng dùng và số dòng bị loại của một giai đoạn.
+        Phân tích và biểu đồ chỉ tính trên nước trong mẫu (cột nuoc_trong_mau) và
+        trên dòng có trị giá; bảng cường độ của Câu hỏi 2 chọn dòng theo mục cuong_do
+        của cấu hình.
+        Tham số:
+            ten: tên giai đoạn.
+            bang: bảng sạch đọc từ data/processed/gao_sach.csv.
+            cac_nuoc: các nước trong mẫu, khóa là mã ISO3.
+        """
+        trong_mau = bang["ma_iso3_nuoc_nhap"].isin(list(cac_nuoc))
+        co_tri_gia = bang["primaryValue"].notna()
+        so_dung = int((trong_mau & co_tri_gia).sum())
+        self._nhat_ky.info(
+            "Giai đoạn %s: %d dòng vào, %d dòng dùng, %d dòng bị loại "
+            "(%d dòng của nước ngoài mẫu, %d dòng tháng không báo cáo của nước trong mẫu)",
+            ten,
+            len(bang),
+            so_dung,
+            len(bang) - so_dung,
+            int((~trong_mau).sum()),
+            int((trong_mau & ~co_tri_gia).sum()),
+        )
 
     def _tuong_doi(self, tep: Path) -> str:
         """Đường dẫn tính từ gốc kho, dạng a/b/c; tệp ngoài kho giữ đường dẫn tuyệt đối."""
@@ -280,7 +309,6 @@ class DieuPhoi:
 
     def _doc_bang_sach(self) -> pd.DataFrame:
         """Đọc data/processed/gao_sach.csv một lần cho cả hai giai đoạn phân tích và biểu đồ.
-
         Ngoại lệ:
             DuLieuKhongHopLeError: khi chưa có tệp hoặc tệp hỏng.
         """
@@ -309,7 +337,9 @@ class DieuPhoi:
                 khoa: du_lieu[khoa] for khoa in ("so_dong_tho", "so_dong_sach", "thong_ke_lam_sach")
             }
         except (OSError, ValueError, KeyError, TypeError) as loi:
-            self._nhat_ky.warning("Không đọc được %s (%s); chạy lại lam-sach", tep, loi)
+            self._nhat_ky.warning(
+                "Không đọc được %s (%s); chạy lại lam-sach", self._tuong_doi(tep), loi
+            )
             return {"so_dong_tho": None, "so_dong_sach": None, "thong_ke_lam_sach": None}
 
     def _thong_tin_chung(self) -> dict[str, object]:
@@ -327,7 +357,6 @@ class DieuPhoi:
         bang: pd.DataFrame, phan_tich: PhanTichThiPhanGao, cuong_do: CuongDoNhapKhau
     ) -> dict[str, pd.DataFrame]:
         """Các bảng ghi vào ket_qua/bang, lấy từ lớp phân tích.
-
         Tham số:
             bang: bảng sạch.
             phan_tich: đối tượng PhanTichThiPhanGao.
@@ -379,9 +408,7 @@ class DieuPhoi:
 
     def ghi_tom_tat(self, thoi_gian_chay: float) -> Path | None:
         """Ghi ket_qua/tom_tat.json khi lần chạy có giai đoạn phân tích hoặc biểu đồ.
-
         Khóa của lần chạy này đè lên khóa cũ của tệp; khóa sắp theo thứ tự đề bài.
-
         Tham số:
             thoi_gian_chay: số giây của lần chạy.
         Trả về:
@@ -395,17 +422,16 @@ class DieuPhoi:
             try:
                 cu = json.loads(tep.read_text(encoding="utf-8"))
             except ValueError:
-                self._nhat_ky.warning("%s hỏng, ghi lại từ đầu", tep)
+                self._nhat_ky.warning("%s hỏng, ghi lại từ đầu", self._tuong_doi(tep))
         moi = {**cu, **self._tom_tat, "thoi_gian_chay_giay": round(thoi_gian_chay, 1)}
         thu_tu = [k for k in KHOA_TOM_TAT if k in moi] + [k for k in moi if k not in KHOA_TOM_TAT]
         self._ghi_json(tep, {khoa: moi[khoa] for khoa in thu_tu})
-        self._nhat_ky.info("Đã ghi %s", tep)
+        self._nhat_ky.info("Đã ghi %s", self._tuong_doi(tep))
         return tep
 
 
 def main(argv: list[str] | None = None) -> int:
     """Đọc tham số, nạp cấu hình và chạy các giai đoạn.
-
     Tham số:
         argv: danh sách tham số; None thì lấy từ dòng lệnh.
     Trả về:
