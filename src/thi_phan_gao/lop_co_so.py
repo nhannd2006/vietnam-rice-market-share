@@ -345,12 +345,11 @@ def kiem_tra_bang(
     if cot_trung:
         raise DuLieuKhongHopLeError(f"{ten}: tên cột bị trùng {cot_trung}")
 
-    cac_cot_can = []
+    cot_thieu = []
     for cot in list(cot_bat_buoc) + list(cot_can_gia_tri):
-        if cot not in cac_cot_can:
-            cac_cot_can.append(cot)
+        if cot not in bang.columns and cot not in cot_thieu:
+            cot_thieu.append(cot)
 
-    cot_thieu = [cot for cot in cac_cot_can if cot not in bang.columns]
     if cot_thieu:
         raise ThieuCotError(f"{ten}: thiếu cột bắt buộc {cot_thieu}")
 
