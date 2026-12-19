@@ -42,9 +42,10 @@ Chương trình hợp nhất **2 nguồn dữ liệu độc lập** bằng phép
 
 ## Cách chạy
 
-Cần Python 3.13 và Git. Dữ liệu thô phải có sẵn trong `data/raw/` và `data/external/` trước lệnh
-`chay.py` (xem phần **Lấy dữ liệu thô** ngay dưới). Với dữ liệu đã có, lệnh chạy toàn bộ không cần
-mạng. `pytest -q` chỉ dùng dữ liệu mẫu trong `tests/du_lieu_mau/` nên chạy được cả khi chưa có `data/`.
+Cần Python 3.13 và Git. Dữ liệu thô nằm sẵn trong kho (`data/raw/` và ba tệp của `data/external/`,
+xem phần **Dữ liệu thô** ngay dưới), nên sau khi tải kho về chỉ cần cài thư viện rồi chạy lệnh dưới;
+lệnh chạy toàn bộ không cần mạng và không cần khóa API. `pytest -q` chỉ dùng dữ liệu mẫu trong
+`tests/du_lieu_mau/` nên không cần tệp nào trong `data/`.
 
 **Windows (PowerShell):**
 ```powershell
@@ -68,10 +69,11 @@ python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
 pytest -q
 ```
 
-**Lấy dữ liệu thô:** thư mục `data/` không nằm trong Git. Cần có dữ liệu trong `data/raw/` và `data/external/` trước khi chạy:
+**Dữ liệu thô:** `data/raw/` (183 tệp JSON của UN Comtrade và World Bank, khoảng 720 MB) và ba tệp `Reporters.json`, `partnerAreas.json`, `moc_su_kien.csv` của `data/external/` được đưa vào Git bằng `git add -f`. `.gitignore` vẫn loại `data/`, nên các tệp sinh ra trong `data/interim/` và `data/processed/` không vào kho. Khi đã đủ tệp, giai đoạn nạp chỉ đọc, không ghi gì vào `data/raw/`.
 
-1. Chép sẵn hai thư mục này vào kho (nếu đã có dữ liệu): không cần khóa.
-2. Tải từ UN Comtrade và World Bank: đặt khóa API của UN Comtrade vào biến môi trường `COMTRADE_KEY` (nhiều khóa cách nhau bằng dấu phẩy) rồi chạy giai đoạn nạp. Tệp đã có thì không tải lại.
+Hai tệp mẫu trong `data/external/mau_web/` chỉ notebook 0.0 dùng; chúng không nằm trong kho, notebook tự tải về bằng `gdown` khi chạy.
+
+Muốn tải lại dữ liệu thô từ đầu (xóa tệp trong `data/raw/` trước): đặt khóa API của UN Comtrade vào biến môi trường `COMTRADE_KEY` (nhiều khóa cách nhau bằng dấu phẩy) rồi chạy giai đoạn nạp. Tệp đã có thì không tải lại. Các nước có thể sửa số liệu trên Comtrade sau ngày tải, nên tệp tải lại có thể khác SHA-256 đã ghi.
 
 ```powershell
 $env:COMTRADE_KEY = "khoa1,khoa2"      # PowerShell
@@ -85,9 +87,9 @@ python chay.py --giai-doan nap
 
 Địa chỉ tải, kích thước và SHA-256 từng tệp ghi ở `data/raw/CACH_LAY_DU_LIEU.md`.
 
-Bảng sự kiện `data/external/moc_su_kien.csv` do nhóm biên soạn, chép từ gói nộp bài.
+Bảng sự kiện `data/external/moc_su_kien.csv` do nhóm biên soạn.
 
-Sau khi tải, giai đoạn nạp ghép các nguồn thành một bảng chưa làm sạch và ghi vào `data/interim/gao_hop_nhat.csv`; ý nghĩa các cột ghi ở `tai_lieu/tu_dien_du_lieu.md`.
+Giai đoạn nạp ghép các nguồn thành một bảng chưa làm sạch và ghi vào `data/interim/gao_hop_nhat.csv`; ý nghĩa các cột ghi ở `tai_lieu/tu_dien_du_lieu.md`.
 
 ---
 
