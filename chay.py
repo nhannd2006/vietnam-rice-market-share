@@ -92,16 +92,27 @@ def _kiem_duong_dan_lam_sach(cau_hinh: CauHinh, tep_cau_hinh: Path) -> Path:
     from thi_phan_gao.lop_co_so import CauHinhError
 
     duong_dan = cau_hinh["duong_dan"]
-    for khoa in ("interim", "hinh", "bang", "hop_nhat", "processed", "nhat_ky"):
+    cac_khoa = (
+        "interim", "hinh", "bang", "hop_nhat", "processed", "nhat_ky", "thong_ke_lam_sach",
+    )
+    for khoa in cac_khoa:
         gia_tri = duong_dan.get(khoa)
         if not isinstance(gia_tri, str) or not gia_tri.strip():
             raise CauHinhError(f"{tep_cau_hinh}: duong_dan.{khoa} phải là chuỗi đường dẫn")
     tep_nhat_ky = cau_hinh.duong_dan("nhat_ky")
+    tep_thong_ke = cau_hinh.duong_dan("thong_ke_lam_sach")
+    if tep_thong_ke.is_dir():
+        raise CauHinhError(f"Đường dẫn thong_ke_lam_sach {tep_thong_ke} phải là tệp")
+
+    # Kiểm tra cả tệp tạm mà _ghi_json dùng trước khi thay tệp thống kê.
+    tep_tam = tep_thong_ke.with_name(f".{tep_thong_ke.name}.tam")
     cac_tep = (
         ("cấu hình", tep_cau_hinh),
         ("nhật ký", tep_nhat_ky),
         ("CSV đầu vào", cau_hinh.duong_dan("hop_nhat")),
         ("CSV đầu ra", cau_hinh.duong_dan("processed") / "gao_sach.csv"),
+        ("JSON thống kê (thong_ke_lam_sach)", tep_thong_ke),
+        ("tệp tạm của thong_ke_lam_sach", tep_tam),
     )
     try:
         for (ten_a, tep_a), (ten_b, tep_b) in combinations(cac_tep, 2):

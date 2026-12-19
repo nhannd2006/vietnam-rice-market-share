@@ -1350,7 +1350,7 @@ class _BuocChuanHoaDanhMucCoThongKe(BuocChuanHoaDanhMuc):
             Bảng do BuocChuanHoaDanhMuc tạo, kèm bộ đếm danh_muc_chuan_hoa.
         """
         ket_qua = super().ap_dung(bang)
-        la_nhap = ket_qua["flowCode"].eq(self.DONG_NHAP)
+        la_nhap = ket_qua["flowCode"] == self.DONG_NHAP
         nguon_khac = la_nhap & ~ket_qua["doi_tac_la_quoc_gia"]
         return self.ghi_thong_ke(ket_qua, danh_muc_chuan_hoa=int(nguon_khac.sum()))
 
@@ -1410,11 +1410,14 @@ class BoLamSach:
             CauHinhError: khi thiếu mục cấu hình cần dùng hoặc giá trị không hợp lệ.
         """
         try:
+            # Giữ một mức tổng rồi chuẩn hóa kỳ và mã nước để ghép đúng khóa.
             cac_buoc = (
                 BuocGiuDongTong.tu_cau_hinh(cau_hinh),
                 BuocChuyenKieu.tu_cau_hinh(cau_hinh),
+                # Đếm nguồn cung của từng mã HS trước khi ghép thành một dòng.
                 _BuocChuanHoaDanhMucCoThongKe.tu_cau_hinh(cau_hinh),
                 BuocGhepNguonPhu.tu_cau_hinh(cau_hinh),
+                # Hiệu chỉnh kg trên giao dịch có thật rồi mới thêm các tháng thiếu.
                 BuocHieuChinhKhoiLuong.tu_cau_hinh(cau_hinh),
                 BuocLapLuoiThang.tu_cau_hinh(cau_hinh),
             )
@@ -1424,16 +1427,24 @@ class BoLamSach:
 
     @staticmethod
     def _doc_so_huu_han(cot: pd.Series) -> pd.Series:
-        """Đọc cột số và dùng NaN thay cho pd.NA khi cần đổi kiểu."""
-        so = cot
-        if not pd.api.types.is_any_real_numeric_dtype(cot.dtype):
-            so = pd.to_numeric(cot.astype("string"), errors="coerce")
+        """Giữ ô trống có sẵn và báo lỗi nếu ô có dữ liệu không cho số hữu hạn."""
+        if pd.api.types.is_any_real_numeric_dtype(cot.dtype):
+            so = cot
+        else:
+            chuoi = cot.astype("string")
+            so = pd.to_numeric(chuoi, errors="coerce")
+
+        # Với kiểu số nullable của pandas, đổi pd.NA thành NaN để tính đơn giá.
         if pd.api.types.is_extension_array_dtype(so.dtype):
-            so = pd.Series(so.to_numpy(na_value=np.nan), index=cot.index, name=cot.name)
+            gia_tri = so.to_numpy(na_value=np.nan)
+            so = pd.Series(gia_tri, index=cot.index, name=cot.name)
+
+        # Chỉ đếm ô có dữ liệu ban đầu, kể cả chuỗi sai vừa chuyển thành NaN.
         sai = cot.notna() & ~np.isfinite(so)
-        if sai.any():
+        so_o_sai = int(sai.sum())
+        if so_o_sai > 0:
             raise DuLieuKhongHopLeError(
-                f"Làm sạch: cột {cot.name} có {int(sai.sum())} ô không phải số hữu hạn"
+                f"Làm sạch: cột {cot.name} có {so_o_sai} ô không phải số hữu hạn"
             )
         return so
 
@@ -1450,12 +1461,13 @@ class BoLamSach:
         bang = df.copy(deep=True)
         if "primaryValue" in self._cot_can_gia_tri:
             bang["primaryValue"] = self._doc_so_huu_han(bang["primaryValue"])
-        # BuocGiuDongTong so sánh các mã này với số trong YAML, trước khi BuocChuyenKieu
-        # chuẩn hóa mã nước.
-        for ten in (*BuocChuyenKieu.COT_MA_NUOC, "motCode", "partner2Code"):
+        # Bước giữ dòng tổng so sánh các mã này với mã số trong cấu hình.
+        cac_cot_ma = BuocChuyenKieu.COT_MA_NUOC + ("motCode", "partner2Code")
+        for ten in cac_cot_ma:
             if ten in self._cot_bat_buoc:
                 so = self._doc_so_huu_han(bang[ten])
-                if (so.notna() & so.mod(1).ne(0)).any():
+                ma_khong_nguyen = so.notna() & (so % 1 != 0)
+                if ma_khong_nguyen.any():
                     raise DuLieuKhongHopLeError(f"Làm sạch: cột {ten} phải chứa mã nguyên")
                 bang[ten] = so
         bang.attrs.pop(KHOA_THONG_KE_LAM_SACH, None)
