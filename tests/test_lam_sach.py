@@ -37,14 +37,11 @@ TEP_HOP_NHAT_MAU = Path(__file__).parent / "du_lieu_mau" / "gao_hop_nhat_v17.csv
 GOC_KHO = Path(__file__).resolve().parents[1]
 
 
-@pytest.fixture
-def bang_comtrade_mau() -> pd.DataFrame:
-    """Đọc một tệp Comtrade mẫu có đủ các trường đầu vào của khâu làm sạch."""
-    tep = (
-        Path(__file__).parent
-        / "du_lieu_mau/data/raw/un_comtrade/1006_nhap_day_du/202306.json"
-    )
-    return pd.DataFrame(json.loads(tep.read_text(encoding="utf-8"))["data"])
+def doc_bang_comtrade_mau() -> pd.DataFrame:
+    """Đọc dữ liệu Comtrade mẫu để kiểm tra các cột đầu vào."""
+    tep = MAU / "data/raw/un_comtrade/1006_nhap_day_du/202306.json"
+    du_lieu = json.loads(tep.read_text(encoding="utf-8"))
+    return pd.DataFrame(du_lieu["data"])
 
 
 def test_lam_sach_bang_rong() -> None:
@@ -52,14 +49,20 @@ def test_lam_sach_bang_rong() -> None:
         lam_sach(pd.DataFrame())
 
 
-def test_lam_sach_thieu_cot_bat_buoc(bang_comtrade_mau: pd.DataFrame) -> None:
+def test_lam_sach_thieu_cot_bat_buoc() -> None:
+    bang = doc_bang_comtrade_mau()
+    bang = bang.drop(columns="period")
+
     with pytest.raises(ThieuCotError, match="period"):
-        lam_sach(bang_comtrade_mau.drop(columns="period"))
+        lam_sach(bang)
 
 
-def test_lam_sach_cot_bat_buoc_toan_thieu(bang_comtrade_mau: pd.DataFrame) -> None:
+def test_lam_sach_cot_bat_buoc_toan_thieu() -> None:
+    bang = doc_bang_comtrade_mau()
+    bang["primaryValue"] = pd.NA
+
     with pytest.raises(CotToanThieuError, match="primaryValue"):
-        lam_sach(bang_comtrade_mau.assign(primaryValue=pd.NA))
+        lam_sach(bang)
 
 
 def test_lam_sach_cho_phep_khoi_luong_toan_thieu() -> None:
@@ -449,8 +452,10 @@ def test_bo_lam_sach_chay_tuan_tu_va_tong_hop_so_dem() -> None:
         "danh_muc_chuan_hoa": 0,
     }
     pd.testing.assert_frame_equal(truoc, pd.DataFrame({"period": ["202301", "202401"]}))
-    pd.testing.assert_frame_equal(bo.ap_dung(truoc), sau)
-    assert bo.ap_dung(truoc).attrs == sau.attrs
+
+    lan_hai = bo.ap_dung(truoc)
+    pd.testing.assert_frame_equal(lan_hai, sau)
+    assert lan_hai.attrs == sau.attrs
     assert not truoc.attrs
 
 
@@ -464,6 +469,37 @@ def test_thong_ke_lam_sach_co_du_bon_khoa_khi_chua_co_buoc_bao_so() -> None:
         "kieu_sai": 0,
         "danh_muc_chuan_hoa": 0,
     }
+
+
+def test_bao_cao_lam_sach_cong_so_dem_cua_hai_buoc() -> None:
+    cac_buoc = [{"kieu_sai": 2}, {"kieu_sai": 3}]
+
+    assert BaoCaoLamSach.tong_hop(cac_buoc) == {
+        "gia_tri_thieu": 0,
+        "ban_ghi_trung": 0,
+        "kieu_sai": 5,
+        "danh_muc_chuan_hoa": 0,
+    }
+
+
+def test_bao_cao_lam_sach_tu_choi_so_am() -> None:
+    with pytest.raises(DuLieuKhongHopLeError, match="kieu_sai"):
+        BaoCaoLamSach.tong_hop([{"kieu_sai": -1}])
+
+
+def test_bao_cao_lam_sach_tu_choi_so_thap_phan() -> None:
+    with pytest.raises(DuLieuKhongHopLeError, match="kieu_sai"):
+        BaoCaoLamSach.tong_hop([{"kieu_sai": 1.5}])
+
+
+def test_bao_cao_lam_sach_tu_choi_gia_tri_logic() -> None:
+    with pytest.raises(DuLieuKhongHopLeError, match="kieu_sai"):
+        BaoCaoLamSach.tong_hop([{"kieu_sai": True}])
+
+
+def test_bao_cao_lam_sach_tu_choi_khoa_la() -> None:
+    with pytest.raises(DuLieuKhongHopLeError, match="khoa_la"):
+        BaoCaoLamSach.tong_hop([{"khoa_la": 1}])
 
 
 def test_bao_cao_lam_sach_tra_ban_sao_thong_ke() -> None:
