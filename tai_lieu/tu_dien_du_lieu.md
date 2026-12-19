@@ -65,17 +65,17 @@ Ba cột `vung`, `nhom_thu_nhap`, `dan_so` trống ở cùng 8.157 dòng (0,97%)
 
 ## Chuẩn hóa kiểu và giá trị thiếu
 
-V17 đọc `primaryValue` dưới dạng số trước khi giữ dòng tổng. Kiểu số nullable của pandas
-được chuyển sang kiểu số NumPy trên bản sao. Mã số trong `reporterCode`, `partnerCode`,
-`partner2Code` và `motCode` được đọc thành số để V10 nhận ra các mã tổng. Bảng dưới ghi
-kiểu dữ liệu sau V11.
+`BoLamSach` đọc `primaryValue` dưới dạng số trên bản sao. Với kiểu số cho phép giá trị
+thiếu của pandas, bước này đổi `pd.NA` thành `NaN` khi chuyển sang NumPy. Bốn cột
+`reporterCode`, `partnerCode`, `partner2Code` và `motCode` phải có mã nguyên khi có
+dữ liệu để nhận diện đúng dòng tổng. Bảng dưới mô tả kết quả của `BuocChuyenKieu`.
 
-| Cột | Kiểu sau V11 | Đơn vị | Miền giá trị và cách dùng | Nguồn |
+| Cột | Kiểu sau chuyển đổi | Đơn vị | Miền giá trị và cách dùng | Nguồn |
 | --- | --- | --- | --- | --- |
 | `period` | datetime | ngày đầu tháng | Kỳ `YYYYMM` hợp lệ, ví dụ `202305` thành `2023-05-01`. Dùng làm khóa thời gian khi ghép nguồn. | UN Comtrade, chuyển kiểu từ `period` |
-| `thang` | `Period[M]` | tháng | Cùng kỳ với `period`, ví dụ `2023-05`. V11 chỉ biểu diễn tháng có giao dịch trong đầu vào. | Từ `period` |
+| `thang` | `Period[M]` | tháng | Cùng kỳ với `period`, ví dụ `2023-05`. Ở bước này chỉ có tháng xuất hiện trong dữ liệu đầu vào. | Từ `period` |
 | `reporterCode` | chuỗi Pandas | mã Comtrade | Ba chữ số, giữ số 0 đầu. Ô thiếu có sẵn được giữ là thiếu. | UN Comtrade, nước báo cáo |
-| `partnerCode` | chuỗi Pandas | mã Comtrade | Ba chữ số, giữ số 0 đầu. Ô thiếu có sẵn được giữ là thiếu. | UN Comtrade, đối tác sau V10 |
+| `partnerCode` | chuỗi Pandas | mã Comtrade | Ba chữ số, giữ số 0 đầu. Ô thiếu có sẵn được giữ là thiếu. | UN Comtrade, đối tác sau khi giữ dòng tổng |
 | `netWgt` | `float64` | kg | Số dương hoặc `NaN`. Giá trị 0, âm và giá trị không đọc được thành số hữu hạn được coi là thiếu. | UN Comtrade, khối lượng ròng. Cờ ước tính giữ ở `isNetWgtEstimated` |
 | `qty` | `float64` | theo `qtyUnitCode` | Số không âm hoặc `NaN`. Bước so sánh chỉ dùng khi `qty` dương và đơn vị là kg. | UN Comtrade, lượng chính |
 | `qtyUnitCode` | `Int64` | mã đơn vị Comtrade | Mã nguyên dương hoặc `<NA>`. Mã 8 là kg, mã −1 chuyển thành thiếu. Mã dương khác được giữ nguyên. | [Bảng mã đơn vị UN Comtrade](https://comtradeplus.un.org/en/reference-tables?table=qtyunit) |
@@ -90,8 +90,8 @@ giá trị đối chiếu khi chạy trên bộ dữ liệu của nhóm.
 | --- | --- | --- | --- |
 | `ban_ghi_trung` | Số nguyên không âm | Dòng | Dòng chia nhỏ và dòng World mà `BuocGiuDongTong` bỏ: 561.321. |
 | `kieu_sai` | Số nguyên không âm | Ô | Ô được `BuocChuyenKieu` đổi kiểu hoặc cách biểu diễn: 831.999, gồm `period`, `reporterCode`, `partnerCode` của 277.333 dòng. |
-| `gia_tri_thieu` | Số nguyên không âm | Ô và dòng | Tổng 3.353, gồm 1.646 ô `netWgt = 0` hoặc `qtyUnitCode = -1` được V11 chuyển thành thiếu và 1.707 dòng tháng không báo cáo do V14 thêm. Hai ô sentinel trên cùng một dòng tính là hai. |
-| `danh_muc_chuan_hoa` | Số nguyên không âm | Dòng | Đếm 3.688 dòng nhập có đối tác được V12 gộp vào `NGUON_KHAC` trước khi ghép mã HS, gồm 1.952 dòng HS 1006 và 1.736 dòng HS 100630. |
+| `gia_tri_thieu` | Số nguyên không âm | Ô và dòng | Tổng 3.353, gồm 394 ô `netWgt = 0`, 1.252 ô `qtyUnitCode = -1` và 1.707 dòng tháng không báo cáo. Hai ô trên cùng một dòng được tính riêng. |
+| `danh_muc_chuan_hoa` | Số nguyên không âm | Dòng | Đếm 3.688 dòng nhập có đối tác được gộp vào `NGUON_KHAC` trước khi ghép mã HS, gồm 1.952 dòng HS 1006 và 1.736 dòng HS 100630. |
 
 ## Bảng sạch `data/processed/gao_sach.csv`
 
@@ -99,8 +99,8 @@ Kết quả của sáu bước làm sạch theo thứ tự `BuocGiuDongTong`, `B
 
 Các cột `period`, `thang`, `partnerCode`, `netWgt`, `qty`, `qtyUnitCode` và
 `co_lech_so_luong` dùng quy ước ở mục chuẩn hóa kiểu. Với pandas 3.1.1 và dữ liệu của nhóm,
-`qtyUnitCode` có kiểu `Int64` sau V11 và kiểu `Float64` nhận giá trị thiếu trong DataFrame
-bảng sạch sau khi V14 nối các dòng tháng không báo cáo. Các mã đơn vị vẫn có giá trị nguyên.
+`qtyUnitCode` có kiểu `Int64` ngay sau bước chuyển kiểu và `Float64` trong bảng sạch
+sau khi thêm các dòng tháng không báo cáo. Các mã đơn vị vẫn có giá trị nguyên.
 Các cột `ma_iso3_nuoc_nhap`,
 `ma_iso3_nuoc_ban`, `vung`, `nhom_thu_nhap`, `dan_so`, `giai_doan` và
 `su_kien_hieu_luc` dùng quy ước ở mục bảng hợp nhất. Trong các dòng có báo cáo,
@@ -136,7 +136,7 @@ Các cột `ma_iso3_nuoc_nhap`,
 | `kl_xuat_uoc_tinh` | đúng/sai | không | Đúng 2.622 | `kl_xuat` là số ước tính | Comtrade `1006_xuat` |
 | `co_dong_xuat` | đúng/sai | không | Đúng 51.579, sai 43.834 | Nước bán có khai xuất tương ứng | `BuocGhepNguonPhu` |
 | `he_so_xuat_nam` | float64 | kg/USD | 0,0094 đến 20,46; trống 31.891 dòng | Khối lượng chia giá trị mà nước bán khai thật (không ước tính) cho cùng nước mua trong năm | `BuocGhepNguonPhu` |
-| `xuat_chia_nhap` | float64 | lần | Lớn hơn 0 đến 1.887,6; trống ở 22 nước không tự khai xuất khẩu | Giá trị xuất khẩu chia giá trị nhập khẩu gạo do chính nước nhập khai, cả kỳ | `BuocGhepNguonPhu` |
+| `xuat_chia_nhap` | float64 | lần | Lớn hơn 0 đến 1.887,6. Trống ở 1.694 dòng có báo cáo nhập khẩu của 8 nước và vùng lãnh thổ thiếu số liệu xuất khẩu tự khai trong kỳ. | Giá trị xuất khẩu chia giá trị nhập khẩu gạo do chính nước nhập khai, cả kỳ | `BuocGhepNguonPhu` |
 | `la_xuat_khau_rong` | đúng/sai | không | Đúng ở 20 nước (9.918 dòng) | `xuat_chia_nhap` lớn hơn `nguong.ty_so_xuat_nhap_toi_thieu` | `BuocGhepNguonPhu` |
 
 ### Khối lượng dùng được và đơn giá
