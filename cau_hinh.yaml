@@ -22,10 +22,12 @@ tom_tat:                                         # Thông tin chung của ket_qu
   nhom: "10"                                     # Số nhóm
   thanh_vien: ["24280038", "24280034", "24280039", "24280064"]  # Mã số sinh viên
   cau_hoi: >-
-    Lệnh hạn chế xuất khẩu gạo trắng của Ấn Độ làm thị phần Việt Nam tăng bao nhiêu, ở nhóm nước
-    nào (xét theo mức thu nhập và mức phụ thuộc vào Ấn Độ), và giữ lại được bao nhiêu sau nới lỏng;
-    ngoài Indonesia, Philippines, Malaysia, những nước nào có cường độ nhập khẩu gạo bình quân đầu
-    người (USD/người) cao nhưng thị phần gạo Việt Nam còn thấp?
+    Trong thời gian Ấn Độ hạn chế xuất khẩu gạo trắng, thị phần gạo Việt Nam
+    thay đổi bao nhiêu, biến động tập trung ở nhóm nước nào xét theo thu nhập
+    và mức phụ thuộc vào gạo trắng Ấn Độ, bao nhiêu phần trăm mức tăng được
+    duy trì sau khi Ấn Độ nới lỏng hạn chế, và ngoài Indonesia, Philippines
+    và Malaysia, những thị trường nào có giá trị nhập khẩu gạo bình quân
+    đầu người (USD/người) cao nhưng thị phần gạo Việt Nam còn thấp?
   nguon_du_lieu:                                 # Nguồn dữ liệu
     - {ten: "UN Comtrade, nhập khẩu gạo theo tháng", loai: json, duong_dan: data/raw/un_comtrade}
     - {ten: "World Bank, danh mục quốc gia và dân số", loai: json, duong_dan: data/raw/world_bank}
