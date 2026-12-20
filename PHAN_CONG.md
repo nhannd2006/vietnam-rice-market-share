@@ -1,26 +1,17 @@
 # Phân công công việc — Nhóm 10
 
-**Môn học:** MTH10605 Python cho Khoa học Dữ liệu, Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM
-**Đề tài:** Thị phần gạo Việt Nam khi Ấn Độ hạn chế xuất khẩu gạo trắng (2021–2025)
+Môn học: MTH10605 Python cho Khoa học Dữ liệu, Trường ĐH Khoa học Tự nhiên, ĐHQG-HCM
+Đề tài: Thị phần gạo Việt Nam khi Ấn Độ hạn chế xuất khẩu gạo trắng (2021–2025)
 
-## Thành viên
+| MSSV     | Họ và tên        | Các mô-đun và lớp phụ trách                                                                                                                                                                                                                                                                                                                                                                                                                                       | Số commit |
+| -------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------:|
+| 24280038 | Nguyễn Đăng Nhân | `lop_co_so.py`: `NguonDuLieu`, `NguonApi`, `BoKhoaApi`, `NguonDuLieuError`, `ThieuKhoaApiError`, `TaiDuLieuError`; `nap.py`: `NguonComtrade`, `NguonWorldBank`, `NguonQuocGia`, `NguonDanSo`, `NguonBangMaComtrade`, `BoNguonDuLieu`, `BoHopNhat`, `tai_toan_bo`, `nap_du_lieu`; `lam_sach.py`: `BuocGiuDongTong` (bản ghi trùng); `phan_tich.py`: `CuongDoNhapKhau` (Q4); `chay.py`: giai đoạn `nap`; dữ liệu thô trong `data/raw/`; notebook 0.0, 6.0, 7.0, 8.0 | 43        |
+| 24280034 | Đặng Thanh Huyền | `lam_sach.py`: `KiemDauVaoMixin`, `BuocChuanHoaDanhMuc`, `BuocGhepNguonPhu`, `BuocHieuChinhKhoiLuong`; `phan_tich.py`: `ThiTruongNhapKhau`, phần thị phần, phân rã và tỷ lệ giữ lại của `PhanTichThiPhanGao` (Q1, Q3); notebook 3.0, 4.0, 9.0                                                                                                                                                                                                                     | 71        |
+| 24280039 | Lê Tự Phong      | `cau_hinh.py`: `CauHinh`; `lop_co_so.py`: `DoAnError`, `CauHinhError`, `CoMauQuaNhoError`; `nap.py`: `NguonCsv`, `LichChinhSach`; `lam_sach.py`: `BuocLapLuoiThang`; `phan_tich.py`: `NhomThiTruong` (Q2), phần tổng hợp và trả lời câu hỏi của `PhanTichThiPhanGao`, `tong_hop`, `tra_loi_cau_hoi`; `bieu_do.py`: `VeBieuDo`, `ve_bieu_do`; `chay.py`: `DieuPhoi`; bảng sự kiện `data/external/moc_su_kien.csv`                                                  | 12        |
+| 24280064 | Nguyễn Đức Hiếu  | `lop_co_so.py`: `BuocLamSach`, `kiem_tra_bang`, `DuLieuKhongHopLeError`, `BangRongError`, `ThieuCotError`, `CotToanThieuError`, `KhoaTrungError`; `lam_sach.py`: `BuocChuyenKieu` (kiểu sai, giá trị thiếu), `BoLamSach`, `BaoCaoLamSach`, `lam_sach`, `thong_ke_lam_sach`; `chay.py`: giai đoạn `lam-sach`; `tests/du_lieu_mau/`; `tai_lieu/tu_dien_du_lieu.md`; notebook 1.0, 2.0, 5.0                                                                          | 26        |
 
-| MSSV | Họ và tên | Email | Số commit |
-|---|---|---|---:|
-| 24280038 | Nguyễn Đăng Nhân | 24280038@student.hcmus.edu.vn | 36 |
-| 24280034 | Đặng Thanh Huyền | 24280034@student.hcmus.edu.vn | 64 |
-| 24280039 | Lê Tự Phong | 24280039@student.hcmus.edu.vn | 11 |
-| 24280064 | Nguyễn Đức Hiếu | 24280064@student.hcmus.edu.vn | 24 |
+Số commit tính trên nhánh `main` không kể commit gộp (tổng 137). Mỗi thành viên viết kiểm thử trong `tests/` cho các lớp mình phụ trách.
 
-Số commit tính trên nhánh `main`, không kể commit gộp pull request (tổng 135).
-
-## Nội dung công việc
-
-| Thành viên | Chương trình và dữ liệu | Phân tích | Tài liệu và trình bày |
-|---|---|---|---|
-| Nguyễn Đăng Nhân (24280038) | Thu thập và lưu dữ liệu thô; nạp, tải và hợp nhất các nguồn chính; làm sạch bản ghi trùng (dòng tổng hợp, dòng chia nhỏ, dòng World) | Cường độ nhập khẩu bình quân đầu người (Q4); kiểm định và khoảng sai số; đối chiếu với nguồn độc lập; dự báo nhập khẩu năm 2026 (mở rộng) | Hoàn thiện tài liệu hướng dẫn và kiểm thử toàn bộ; thiết kế slide |
-| Nguyễn Đức Hiếu (24280064) | Dữ liệu mẫu và bảng tên cột từng bước; khung làm sạch và họ ngoại lệ dữ liệu; làm sạch kiểu dữ liệu sai và giá trị thiếu; hoàn thiện quy trình làm sạch, thống kê làm sạch và từ điển dữ liệu | Khảo sát chất lượng dữ liệu; khám phá thị trường; độ nhạy theo cách xử lý số liệu | Biên soạn báo cáo |
-| Đặng Thanh Huyền (24280034) | Chuẩn hóa danh mục và ghép nguồn phụ; hiệu chỉnh khối lượng và đơn giá | Câu hỏi nghiên cứu, định nghĩa chỉ tiêu và căn cứ ngưỡng; thị phần, phân rã và tỷ lệ giữ lại (Q1, Q3); căn cứ các quyết định phân tích và độ nhạy; khối lượng do UN ước tính; phân cụm các nước nhập khẩu (mở rộng) | Soát chéo, tái lập và đóng gói sản phẩm; thiết kế slide |
-| Lê Tự Phong (24280039) | Khung dự án và khung lớp; bảng sự kiện chính sách; nạp bảng sự kiện và lịch giai đoạn; lưới tháng, độ phủ báo cáo và chọn mẫu; biểu đồ; điều phối chạy và cấu hình | Nhóm nước và mức phụ thuộc (Q2); tổng hợp kết quả và trả lời câu hỏi nghiên cứu | Biên soạn báo cáo và phụ lục |
+Tài liệu và trình bày: Nhân hoàn thiện README.md và rà soát kiểm thử toàn bộ; Hiếu và Phong biên soạn báo cáo và phụ lục; Huyền soát chéo, chạy lại và đóng gói sản phẩm; Nhân và Huyền thiết kế slide.
 
 Mức độ hoàn thành: tất cả công việc được giao đều đã hoàn thành.
